@@ -2,6 +2,7 @@
 
 export type { Call, ColumnRef, Expression, Literal } from "./core/expression.js"
 export type {
+  DifferenceRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
@@ -9,17 +10,20 @@ export type {
   RestrictRelation,
   Row,
   TableRelation,
+  UnionRelation,
 } from "./core/relation.js"
 export type { RowProxy } from "./core/column-proxy.js"
 export type { Operand } from "./core/builders.js"
 
 export {
+  difference,
   join,
   product,
   project,
   rename,
   restrict,
   table,
+  union,
 } from "./core/operators.js"
 export { and, equals, greaterThan, literal } from "./core/builders.js"
 

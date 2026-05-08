@@ -4,9 +4,8 @@
 // carries the row shape through the API for type inference; it has
 // no runtime existence.
 //
-// Out of scope until later milestones: Union and Difference. Join
-// is not a relation variant of its own — we synthesise it as a
-// Restrict over a Product (see src/core/operators.ts).
+// Join is not a relation variant of its own — we synthesise it as
+// a Restrict over a Product (see src/core/operators.ts).
 
 import type { Expression } from "./expression.js"
 
@@ -86,9 +85,35 @@ export interface ProductRelation<RowType extends Row = AnyRow> {
   readonly _rowType?: RowType
 }
 
+// A Union relation combines rows from `left` and `right`. RA
+// requires both sides to have the same attribute set — we enforce
+// that as a runtime precondition; the type system also pins both
+// sides to the same RowType. The published column order follows
+// `left`; the emitter canonicalises `right` to match.
+export interface UnionRelation<RowType extends Row = AnyRow> {
+  readonly kind: "Union"
+  readonly left: Relation<RowType>
+  readonly right: Relation<RowType>
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
+}
+
+// A Difference relation contains the rows of `left` that are not
+// in `right`. Same shape preconditions as Union: both sides have
+// the same attribute set, runtime-enforced.
+export interface DifferenceRelation<RowType extends Row = AnyRow> {
+  readonly kind: "Difference"
+  readonly left: Relation<RowType>
+  readonly right: Relation<RowType>
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
+}
+
 export type Relation<RowType extends Row = AnyRow> =
   | TableRelation<RowType>
   | RestrictRelation<RowType>
   | ProjectRelation<RowType>
   | RenameRelation<RowType>
   | ProductRelation<RowType>
+  | UnionRelation<RowType>
+  | DifferenceRelation<RowType>

@@ -30,6 +30,7 @@ import type {
   Literal,
 } from "../core/expression.js"
 import type {
+  DifferenceRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
@@ -37,6 +38,7 @@ import type {
   RestrictRelation,
   Row,
   TableRelation,
+  UnionRelation,
 } from "../core/relation.js"
 
 export type Semantics = "set" | "bag"
@@ -104,6 +106,18 @@ function emitRelation(
       return emitRename(relation, context)
     case "Product":
       return emitProduct(relation, context)
+    case "Union":
+      return emitSetOperation(
+        relation,
+        context,
+        context.semantics === "set" ? "UNION" : "UNION ALL",
+      )
+    case "Difference":
+      return emitSetOperation(
+        relation,
+        context,
+        context.semantics === "set" ? "EXCEPT" : "EXCEPT ALL",
+      )
   }
 }
 
@@ -233,6 +247,61 @@ function emitProduct<RowType extends Row>(
     alias,
     aliasMap,
   }
+}
+
+// Emit a Union or Difference as a SQL set operation. Both sides are
+// re-selected through a canonicalising wrap so the position-based
+// semantics of UNION / EXCEPT match the relation's `columns` order
+// even if the two children list their columns differently.
+function emitSetOperation<RowType extends Row>(
+  relation: UnionRelation<RowType> | DifferenceRelation<RowType>,
+  context: EmitContext,
+  setOperator: string,
+): EmittedRelation {
+  const leftEmit = emitRelation(relation.left, context)
+  const rightEmit = emitRelation(relation.right, context)
+  const leftAlias = nextAlias(context)
+  const rightAlias = nextAlias(context)
+  const alias = nextAlias(context)
+  const leftCanonical = canonicalSelect(
+    relation.columns,
+    leftEmit.sql,
+    leftAlias,
+  )
+  const rightCanonical = canonicalSelect(
+    relation.columns,
+    rightEmit.sql,
+    rightAlias,
+  )
+  const aliasMap = new Map<Relation, string>()
+  for (const key of leftEmit.aliasMap.keys()) {
+    aliasMap.set(key, alias)
+  }
+  for (const key of rightEmit.aliasMap.keys()) {
+    aliasMap.set(key, alias)
+  }
+  aliasMap.set(relation, alias)
+  return {
+    sql:
+      `SELECT * FROM ` +
+      `((${leftCanonical}) ${setOperator} (${rightCanonical})) ` +
+      `AS ${quoteIdentifier(alias)}`,
+    alias,
+    aliasMap,
+  }
+}
+
+// Wrap a child SQL fragment in a SELECT that lists `columns` in a
+// fixed order. Used by Union / Difference so SQL's position-based
+// set operators line up correctly even when the child lists its
+// columns in a different order.
+function canonicalSelect(
+  columns: ReadonlyArray<string>,
+  childSql: string,
+  alias: string,
+): string {
+  const columnList = columns.map((column) => qualify(alias, column)).join(", ")
+  return `SELECT ${columnList} FROM (${childSql}) AS ${quoteIdentifier(alias)}`
 }
 
 // Build the alias map for a wrapping operator. After wrapping a

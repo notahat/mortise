@@ -3,16 +3,18 @@
 // tree into SQL happens in src/sql/emit.ts.
 //
 // Operators land here as the milestones progress. Currently: table,
-// restrict, project, rename, product, join.
+// restrict, project, rename, product, join, union, difference.
 
 import type { Expression } from "./expression.js"
 import type {
+  DifferenceRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
   RenameRelation,
   RestrictRelation,
   Row,
+  UnionRelation,
 } from "./relation.js"
 import { makeRowProxy, type RowProxy } from "./column-proxy.js"
 
@@ -163,4 +165,69 @@ export function join<LeftRow extends Row, RightRow extends Row>(
     >,
   }
   return node
+}
+
+// Union of two relations. Both sides must have the same attribute
+// set; the type system pins them to the same RowType, and we also
+// check at construction time that the `columns` arrays cover the
+// same set of names. The result presents columns in `left`'s order
+// (the emitter canonicalises `right` to match).
+export function union<RowType extends Row>(
+  left: Relation<RowType>,
+  right: Relation<RowType>,
+): Relation<RowType> {
+  assertSameColumnSet(left, right, "union")
+  const node: UnionRelation<RowType> = {
+    kind: "Union",
+    left,
+    right,
+    columns: left.columns,
+  }
+  return node
+}
+
+// Difference of two relations: rows in `left` but not in `right`.
+// Same column-set precondition as union.
+export function difference<RowType extends Row>(
+  left: Relation<RowType>,
+  right: Relation<RowType>,
+): Relation<RowType> {
+  assertSameColumnSet(left, right, "difference")
+  const node: DifferenceRelation<RowType> = {
+    kind: "Difference",
+    left,
+    right,
+    columns: left.columns,
+  }
+  return node
+}
+
+// Defensive runtime check that two relations expose the same set of
+// columns. RA requires this for union and difference; the type
+// system requires it too (both are `Relation<RowType>`), but the
+// `columns` array can be constructed inconsistently with the row
+// type, so we verify directly.
+function assertSameColumnSet(
+  left: Relation,
+  right: Relation,
+  operator: string,
+): void {
+  const leftColumnSet = new Set<string>(left.columns)
+  const rightColumnSet = new Set<string>(right.columns)
+  for (const column of leftColumnSet) {
+    if (!rightColumnSet.has(column)) {
+      throw new Error(
+        `cannot ${operator} relations with different column sets; ` +
+          `column "${column}" is on the left but not the right`,
+      )
+    }
+  }
+  for (const column of rightColumnSet) {
+    if (!leftColumnSet.has(column)) {
+      throw new Error(
+        `cannot ${operator} relations with different column sets; ` +
+          `column "${column}" is on the right but not the left`,
+      )
+    }
+  }
 }
