@@ -1,7 +1,24 @@
 // Public API barrel for rhubarb.
 
-export type { Relation, Row, TableRel } from './core/relation.js'
-export { table } from './core/operators.js'
+export type {
+    Call,
+    ColumnRef,
+    Expression,
+    Literal,
+} from './core/expression.js'
+export type {
+    Relation,
+    RestrictRel,
+    Row,
+    TableRel,
+} from './core/relation.js'
+export type { RowProxy } from './core/column-proxy.js'
+export type { Operand } from './core/builders.js'
+
+export { restrict, table } from './core/operators.js'
+export { and, eq, gt, lit } from './core/builders.js'
+
 export type { EmitResult } from './sql/emit.js'
 export { toSql } from './sql/emit.js'
+
 export { execute } from './runtime/execute.js'

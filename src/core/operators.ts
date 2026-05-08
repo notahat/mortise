@@ -2,20 +2,37 @@
 // builds and returns a new Relation node; the work of turning that
 // tree into SQL happens in src/sql/emit.ts.
 //
-// For M1 the only constructor is `table`, which introduces a base
-// table relation. The other RA operators (restrict, project, rename,
-// union, difference, product, join) will be added in subsequent
-// milestones.
+// Operators land here as the milestones progress. Currently: table,
+// restrict.
 
+import type { Expression } from './expression.js'
 import type { Relation, Row } from './relation.js'
+import { makeRowProxy, type RowProxy } from './column-proxy.js'
 
 // Build a Relation node for a base table. The caller supplies the
 // row type as a generic parameter and a list of columns matching
 // that type's keys; the latter is used by the emitter to produce an
-// explicit column list and (later) to drive predicate proxies.
+// explicit column list and to drive predicate proxies.
 export function table<TRow extends Row>(
-  name: string,
-  columns: ReadonlyArray<keyof TRow & string>,
+    name: string,
+    columns: ReadonlyArray<keyof TRow & string>,
 ): Relation<TRow> {
-  return { kind: 'Table', name, columns }
+    return { kind: 'Table', name, columns }
+}
+
+// Filter a relation to rows satisfying `predicate`. The predicate is
+// a lambda that receives a column proxy whose property accesses
+// produce ColumnRef values; combining those with the expression
+// builders (eq, gt, and, ...) yields the predicate expression.
+export function restrict<TRow extends Row>(
+    source: Relation<TRow>,
+    predicate: (row: RowProxy<TRow>) => Expression<boolean>,
+): Relation<TRow> {
+    const proxy = makeRowProxy(source, source.columns)
+    return {
+        kind: 'Restrict',
+        source,
+        predicate: predicate(proxy),
+        columns: source.columns,
+    }
 }

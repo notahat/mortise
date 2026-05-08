@@ -1,7 +1,7 @@
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { execute, table } from '../../src/index.js'
+import { and, eq, execute, gt, restrict, table } from '../../src/index.js'
 
 interface UsersRow {
     id: number
@@ -38,5 +38,41 @@ describe('execute against a base table', () => {
 
         const dan = rows.find((row) => row.name === 'Dan')
         expect(dan?.country).toBeNull()
+    })
+
+    it('returns only rows that satisfy a restrict predicate', async () => {
+        const adults = restrict(users, (u) => gt(u.age, 18))
+
+        const rows = await execute(adults, client)
+
+        expect(rows.map((row) => row.name).sort()).toEqual([
+            'Alice',
+            'Carol',
+            'Dan',
+        ])
+    })
+
+    it('combines restrict predicates with and', async () => {
+        const aussieAdults = restrict(users, (u) =>
+            and(gt(u.age, 18), eq(u.country, 'AU')),
+        )
+
+        const rows = await execute(aussieAdults, client)
+
+        expect(rows.map((row) => row.name).sort()).toEqual(['Alice', 'Carol'])
+    })
+
+    it('preserves the row type through chained restricts', async () => {
+        const adults = restrict(users, (u) => gt(u.age, 18))
+        const aussieAdults = restrict(adults, (u) => eq(u.country, 'AU'))
+
+        const rows = await execute(aussieAdults, client)
+
+        expect(rows.find((row) => row.name === 'Alice')).toEqual({
+            id: 1,
+            name: 'Alice',
+            age: 30,
+            country: 'AU',
+        })
     })
 })
