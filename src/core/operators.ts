@@ -5,16 +5,16 @@
 // Operators land here as the milestones progress. Currently: table,
 // restrict, project, rename, product, join.
 
-import type { Expression } from './expression.js'
+import type { Expression } from "./expression.js"
 import type {
-    ProductRelation,
-    ProjectRelation,
-    Relation,
-    RenameRelation,
-    RestrictRelation,
-    Row,
-} from './relation.js'
-import { makeRowProxy, type RowProxy } from './column-proxy.js'
+  ProductRelation,
+  ProjectRelation,
+  Relation,
+  RenameRelation,
+  RestrictRelation,
+  Row,
+} from "./relation.js"
+import { makeRowProxy, type RowProxy } from "./column-proxy.js"
 
 // Force TypeScript to display a computed object type as a flat
 // object literal rather than as the chain of operations that
@@ -27,10 +27,10 @@ type Prettify<RowType> = { [Key in keyof RowType]: RowType[Key] } & {}
 // that type's keys; the latter is used by the emitter to produce an
 // explicit column list and to drive predicate proxies.
 export function table<RowType extends Row>(
-    name: string,
-    columns: ReadonlyArray<keyof RowType & string>,
+  name: string,
+  columns: ReadonlyArray<keyof RowType & string>,
 ): Relation<RowType> {
-    return { kind: 'Table', name, columns }
+  return { kind: "Table", name, columns }
 }
 
 // Filter a relation to rows satisfying `predicate`. The predicate is
@@ -39,35 +39,35 @@ export function table<RowType extends Row>(
 // builders (equals, greaterThan, and, ...) yields the predicate
 // expression.
 export function restrict<RowType extends Row>(
-    source: Relation<RowType>,
-    predicate: (row: RowProxy<RowType>) => Expression<boolean>,
+  source: Relation<RowType>,
+  predicate: (row: RowProxy<RowType>) => Expression<boolean>,
 ): Relation<RowType> {
-    const proxy = makeRowProxy(source, source.columns)
-    return {
-        kind: 'Restrict',
-        source,
-        predicate: predicate(proxy),
-        columns: source.columns,
-    }
+  const proxy = makeRowProxy(source, source.columns)
+  return {
+    kind: "Restrict",
+    source,
+    predicate: predicate(proxy),
+    columns: source.columns,
+  }
 }
 
 // Narrow a relation to a chosen subset of columns. The result type
 // is the picked subset, prettified so editor hovers display it as a
 // flat object literal instead of `Pick<UsersRow, 'id' | 'name'>`.
 export function project<
-    RowType extends Row,
-    SelectedKeys extends ReadonlyArray<keyof RowType & string>,
+  RowType extends Row,
+  SelectedKeys extends ReadonlyArray<keyof RowType & string>,
 >(
-    source: Relation<RowType>,
-    ...columns: SelectedKeys
+  source: Relation<RowType>,
+  ...columns: SelectedKeys
 ): Relation<Prettify<Pick<RowType, SelectedKeys[number]>>> {
-    type ProjectedRow = Prettify<Pick<RowType, SelectedKeys[number]>>
-    const node: ProjectRelation<ProjectedRow> = {
-        kind: 'Project',
-        source,
-        columns: columns as ReadonlyArray<keyof ProjectedRow & string>,
-    }
-    return node
+  type ProjectedRow = Prettify<Pick<RowType, SelectedKeys[number]>>
+  const node: ProjectRelation<ProjectedRow> = {
+    kind: "Project",
+    source,
+    columns: columns as ReadonlyArray<keyof ProjectedRow & string>,
+  }
+  return node
 }
 
 // Rename a single column. The result type substitutes `toKey` for
@@ -75,30 +75,30 @@ export function project<
 // single flat object instead of `Omit<UsersRow, 'country'> & { nation:
 // ... }`.
 export function rename<
-    RowType extends Row,
-    FromKey extends keyof RowType & string,
-    ToKey extends string,
+  RowType extends Row,
+  FromKey extends keyof RowType & string,
+  ToKey extends string,
 >(
-    source: Relation<RowType>,
-    fromKey: FromKey,
-    toKey: ToKey,
+  source: Relation<RowType>,
+  fromKey: FromKey,
+  toKey: ToKey,
 ): Relation<
-    Prettify<Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }>
+  Prettify<Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }>
 > {
-    type RenamedRow = Prettify<
-        Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }
-    >
-    const renamedColumns = source.columns.map((column) =>
-        column === fromKey ? toKey : column,
-    ) as ReadonlyArray<keyof RenamedRow & string>
-    const node: RenameRelation<RenamedRow> = {
-        kind: 'Rename',
-        source,
-        fromKey,
-        toKey,
-        columns: renamedColumns,
-    }
-    return node
+  type RenamedRow = Prettify<
+    Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }
+  >
+  const renamedColumns = source.columns.map((column) =>
+    column === fromKey ? toKey : column,
+  ) as ReadonlyArray<keyof RenamedRow & string>
+  const node: RenameRelation<RenamedRow> = {
+    kind: "Rename",
+    source,
+    fromKey,
+    toKey,
+    columns: renamedColumns,
+  }
+  return node
 }
 
 // Cartesian product of two relations. The combined row type is
@@ -112,29 +112,29 @@ export function rename<
 // caller at the rename operator. (Tightening this to a compile-time
 // check is an open design question on the project plan.)
 export function product<LeftRow extends Row, RightRow extends Row>(
-    left: Relation<LeftRow>,
-    right: Relation<RightRow>,
+  left: Relation<LeftRow>,
+  right: Relation<RightRow>,
 ): Relation<Prettify<LeftRow & RightRow>> {
-    const leftColumnSet = new Set<string>(left.columns)
-    for (const column of right.columns) {
-        if (leftColumnSet.has(column)) {
-            throw new Error(
-                `cannot take product of relations with shared column "${column}"; ` +
-                    'rename one side first',
-            )
-        }
+  const leftColumnSet = new Set<string>(left.columns)
+  for (const column of right.columns) {
+    if (leftColumnSet.has(column)) {
+      throw new Error(
+        `cannot take product of relations with shared column "${column}"; ` +
+          "rename one side first",
+      )
     }
-    type CombinedRow = Prettify<LeftRow & RightRow>
-    const combinedColumns = [...left.columns, ...right.columns] as ReadonlyArray<
-        keyof CombinedRow & string
-    >
-    const node: ProductRelation<CombinedRow> = {
-        kind: 'Product',
-        left,
-        right,
-        columns: combinedColumns,
-    }
-    return node
+  }
+  type CombinedRow = Prettify<LeftRow & RightRow>
+  const combinedColumns = [...left.columns, ...right.columns] as ReadonlyArray<
+    keyof CombinedRow & string
+  >
+  const node: ProductRelation<CombinedRow> = {
+    kind: "Product",
+    left,
+    right,
+    columns: combinedColumns,
+  }
+  return node
 }
 
 // Join two relations on a predicate. Synthesised as a Restrict over
@@ -143,24 +143,24 @@ export function product<LeftRow extends Row, RightRow extends Row>(
 // Naming the operator separately is mostly ergonomic — the user
 // gets two named proxies instead of one merged one.
 export function join<LeftRow extends Row, RightRow extends Row>(
-    left: Relation<LeftRow>,
-    right: Relation<RightRow>,
-    predicate: (
-        leftRow: RowProxy<LeftRow>,
-        rightRow: RowProxy<RightRow>,
-    ) => Expression<boolean>,
+  left: Relation<LeftRow>,
+  right: Relation<RightRow>,
+  predicate: (
+    leftRow: RowProxy<LeftRow>,
+    rightRow: RowProxy<RightRow>,
+  ) => Expression<boolean>,
 ): Relation<Prettify<LeftRow & RightRow>> {
-    const productRelation = product(left, right)
-    const leftProxy = makeRowProxy(left, left.columns)
-    const rightProxy = makeRowProxy(right, right.columns)
-    type CombinedRow = Prettify<LeftRow & RightRow>
-    const node: RestrictRelation<CombinedRow> = {
-        kind: 'Restrict',
-        source: productRelation,
-        predicate: predicate(leftProxy, rightProxy),
-        columns: productRelation.columns as ReadonlyArray<
-            keyof CombinedRow & string
-        >,
-    }
-    return node
+  const productRelation = product(left, right)
+  const leftProxy = makeRowProxy(left, left.columns)
+  const rightProxy = makeRowProxy(right, right.columns)
+  type CombinedRow = Prettify<LeftRow & RightRow>
+  const node: RestrictRelation<CombinedRow> = {
+    kind: "Restrict",
+    source: productRelation,
+    predicate: predicate(leftProxy, rightProxy),
+    columns: productRelation.columns as ReadonlyArray<
+      keyof CombinedRow & string
+    >,
+  }
+  return node
 }

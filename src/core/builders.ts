@@ -7,7 +7,7 @@
 // equals, greaterThan, and. Other operators (lessThan, notEquals,
 // or, not, isNull, ...) come in later milestones.
 
-import type { Expression } from './expression.js'
+import type { Expression } from "./expression.js"
 
 // Either an existing Expression or a raw JS value to be lifted into
 // a Literal. The builders accept both spellings so `greaterThan(row.age,
@@ -17,50 +17,50 @@ export type Operand<ValueType> = Expression<ValueType> | ValueType
 // Wrap a JS value in a Literal expression node. Existing Expression
 // values are returned unchanged.
 export function literal<ValueType>(value: ValueType): Expression<ValueType> {
-    return { kind: 'Literal', value }
+  return { kind: "Literal", value }
 }
 
 // Lift a raw value to a Literal if necessary. Used internally by the
 // other builders so they accept either spelling for an operand.
 function lift<ValueType>(operand: Operand<ValueType>): Expression<ValueType> {
-    if (isExpression(operand)) {
-        return operand
-    }
-    return literal(operand)
+  if (isExpression(operand)) {
+    return operand
+  }
+  return literal(operand)
 }
 
 // Type-guard distinguishing existing Expression nodes from raw JS
 // values. We rely on the `kind` discriminator: any object with one
 // of our three kind tags is treated as an Expression.
 function isExpression(value: unknown): value is Expression {
-    if (typeof value !== 'object' || value === null) return false
-    const kind = (value as { kind?: unknown }).kind
-    return kind === 'ColumnRef' || kind === 'Literal' || kind === 'Call'
+  if (typeof value !== "object" || value === null) return false
+  const kind = (value as { kind?: unknown }).kind
+  return kind === "ColumnRef" || kind === "Literal" || kind === "Call"
 }
 
 // Equality. Symmetric: both sides must have the same value type.
 export function equals<ValueType>(
-    left: Operand<ValueType>,
-    right: Operand<ValueType>,
+  left: Operand<ValueType>,
+  right: Operand<ValueType>,
 ): Expression<boolean> {
-    return {
-        kind: 'Call',
-        operator: 'equals',
-        operands: [lift(left), lift(right)],
-    }
+  return {
+    kind: "Call",
+    operator: "equals",
+    operands: [lift(left), lift(right)],
+  }
 }
 
 // Greater-than on numbers. We restrict to numbers for now; string
 // and date comparisons can be added when needed.
 export function greaterThan(
-    left: Operand<number>,
-    right: Operand<number>,
+  left: Operand<number>,
+  right: Operand<number>,
 ): Expression<boolean> {
-    return {
-        kind: 'Call',
-        operator: 'greaterThan',
-        operands: [lift(left), lift(right)],
-    }
+  return {
+    kind: "Call",
+    operator: "greaterThan",
+    operands: [lift(left), lift(right)],
+  }
 }
 
 // Logical AND of any number of boolean expressions. The emitter
@@ -68,7 +68,7 @@ export function greaterThan(
 // nonsensical, so requiring at least one operand at the type level
 // is a job for a future milestone if it matters.
 export function and(
-    ...operands: ReadonlyArray<Expression<boolean>>
+  ...operands: ReadonlyArray<Expression<boolean>>
 ): Expression<boolean> {
-    return { kind: 'Call', operator: 'and', operands }
+  return { kind: "Call", operator: "and", operands }
 }

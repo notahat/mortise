@@ -8,16 +8,16 @@
 // the libpq defaults. The admin connection targets the `postgres`
 // database, since you cannot drop the database you are connected to.
 
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 
-import { Client } from 'pg'
+import { Client } from "pg"
 
-const TEST_DB_NAME = 'rhubarb_test'
+const TEST_DB_NAME = "rhubarb_test"
 
 const here = dirname(fileURLToPath(import.meta.url))
-const schemaPath = join(here, 'fixtures', 'schema.sql')
+const schemaPath = join(here, "fixtures", "schema.sql")
 
 export async function setup(): Promise<void> {
   await resetTestDatabase()
@@ -28,7 +28,7 @@ export async function setup(): Promise<void> {
 // a clean machine, a partially-set-up state, or a previously-run
 // state.
 async function resetTestDatabase(): Promise<void> {
-  const admin = new Client({ database: 'postgres' })
+  const admin = new Client({ database: "postgres" })
   await admin.connect()
   try {
     await admin.query(`DROP DATABASE IF EXISTS "${TEST_DB_NAME}"`)
@@ -44,7 +44,7 @@ async function applySchema(): Promise<void> {
   const test = new Client({ database: TEST_DB_NAME })
   await test.connect()
   try {
-    const schema = readFileSync(schemaPath, 'utf8')
+    const schema = readFileSync(schemaPath, "utf8")
     await test.query(schema)
   } finally {
     await test.end()

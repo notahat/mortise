@@ -8,7 +8,7 @@
 // is not a relation variant of its own — we synthesise it as a
 // Restrict over a Product (see src/core/operators.ts).
 
-import type { Expression } from './expression.js'
+import type { Expression } from "./expression.js"
 
 // The constraint placed on row-shape generics throughout the API.
 // We use `object` rather than the stricter `Record<string, unknown>`
@@ -31,10 +31,10 @@ type AnyRow = Record<string, any>
 // lists rather than `SELECT *`, which keeps the wire result aligned
 // with the row type the user declared.
 export interface TableRelation<RowType extends Row = AnyRow> {
-    readonly kind: 'Table'
-    readonly name: string
-    readonly columns: ReadonlyArray<keyof RowType & string>
-    readonly _rowType?: RowType
+  readonly kind: "Table"
+  readonly name: string
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
 }
 
 // A Restrict relation filters its source to rows that satisfy the
@@ -42,11 +42,11 @@ export interface TableRelation<RowType extends Row = AnyRow> {
 // source, so we carry the same column list — it lets the SQL emitter
 // and the column proxy work uniformly over any Relation node.
 export interface RestrictRelation<RowType extends Row = AnyRow> {
-    readonly kind: 'Restrict'
-    readonly source: Relation<RowType>
-    readonly predicate: Expression<boolean>
-    readonly columns: ReadonlyArray<keyof RowType & string>
-    readonly _rowType?: RowType
+  readonly kind: "Restrict"
+  readonly source: Relation<RowType>
+  readonly predicate: Expression<boolean>
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
 }
 
 // A Project relation narrows its source to a chosen subset of
@@ -54,10 +54,10 @@ export interface RestrictRelation<RowType extends Row = AnyRow> {
 // we store source as the unparameterised Relation rather than
 // pinning it to RowType.
 export interface ProjectRelation<RowType extends Row = AnyRow> {
-    readonly kind: 'Project'
-    readonly source: Relation
-    readonly columns: ReadonlyArray<keyof RowType & string>
-    readonly _rowType?: RowType
+  readonly kind: "Project"
+  readonly source: Relation
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
 }
 
 // A Rename relation reshapes its source's column list by replacing
@@ -65,12 +65,12 @@ export interface ProjectRelation<RowType extends Row = AnyRow> {
 // rename at runtime so the emitter can produce `... AS new_name`;
 // `columns` is the post-rename list.
 export interface RenameRelation<RowType extends Row = AnyRow> {
-    readonly kind: 'Rename'
-    readonly source: Relation
-    readonly fromKey: string
-    readonly toKey: string
-    readonly columns: ReadonlyArray<keyof RowType & string>
-    readonly _rowType?: RowType
+  readonly kind: "Rename"
+  readonly source: Relation
+  readonly fromKey: string
+  readonly toKey: string
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
 }
 
 // A Product relation is the cartesian product of its two children:
@@ -79,16 +79,16 @@ export interface RenameRelation<RowType extends Row = AnyRow> {
 // stores the children as opaque Relations because their row types
 // are wider than (or distinct from) this relation's.
 export interface ProductRelation<RowType extends Row = AnyRow> {
-    readonly kind: 'Product'
-    readonly left: Relation
-    readonly right: Relation
-    readonly columns: ReadonlyArray<keyof RowType & string>
-    readonly _rowType?: RowType
+  readonly kind: "Product"
+  readonly left: Relation
+  readonly right: Relation
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly _rowType?: RowType
 }
 
 export type Relation<RowType extends Row = AnyRow> =
-    | TableRelation<RowType>
-    | RestrictRelation<RowType>
-    | ProjectRelation<RowType>
-    | RenameRelation<RowType>
-    | ProductRelation<RowType>
+  | TableRelation<RowType>
+  | RestrictRelation<RowType>
+  | ProjectRelation<RowType>
+  | RenameRelation<RowType>
+  | ProductRelation<RowType>

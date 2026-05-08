@@ -9,23 +9,23 @@
 // real columns, console.log shows real values) and the column list
 // is always known to the operator that needs the proxy.
 
-import type { ColumnRef } from './expression.js'
-import type { Relation, Row } from './relation.js'
+import type { ColumnRef } from "./expression.js"
+import type { Relation, Row } from "./relation.js"
 
 export type RowProxy<RowType extends Row> = {
-    readonly [K in keyof RowType & string]: ColumnRef<RowType[K]>
+  readonly [K in keyof RowType & string]: ColumnRef<RowType[K]>
 }
 
 // Build the proxy a predicate lambda is invoked with. Each property
 // is a ColumnRef pointing back at `source`, so the SQL emitter can
 // later resolve which alias to qualify the column with.
 export function makeRowProxy<RowType extends Row>(
-    source: Relation<RowType>,
-    columns: ReadonlyArray<keyof RowType & string>,
+  source: Relation<RowType>,
+  columns: ReadonlyArray<keyof RowType & string>,
 ): RowProxy<RowType> {
-    const proxy: Record<string, ColumnRef> = {}
-    for (const column of columns) {
-        proxy[column] = { kind: 'ColumnRef', source, column }
-    }
-    return proxy as RowProxy<RowType>
+  const proxy: Record<string, ColumnRef> = {}
+  for (const column of columns) {
+    proxy[column] = { kind: "ColumnRef", source, column }
+  }
+  return proxy as RowProxy<RowType>
 }
