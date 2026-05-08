@@ -7,6 +7,7 @@ export type {
     Literal,
 } from './core/expression.js'
 export type {
+    ProductRelation,
     ProjectRelation,
     Relation,
     RenameRelation,
@@ -17,7 +18,14 @@ export type {
 export type { RowProxy } from './core/column-proxy.js'
 export type { Operand } from './core/builders.js'
 
-export { project, rename, restrict, table } from './core/operators.js'
+export {
+    join,
+    product,
+    project,
+    rename,
+    restrict,
+    table,
+} from './core/operators.js'
 export { and, equals, greaterThan, literal } from './core/builders.js'
 
 export type { EmitResult, Semantics, ToSqlOptions } from './sql/emit.js'

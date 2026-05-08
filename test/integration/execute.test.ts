@@ -6,6 +6,8 @@ import {
     equals,
     execute,
     greaterThan,
+    join,
+    product,
     project,
     rename,
     restrict,
@@ -19,7 +21,13 @@ interface UsersRow {
     country: string | null
 }
 
+interface RolesRow {
+    user_id: number
+    role: string
+}
+
 const users = table<UsersRow>('users', ['id', 'name', 'age', 'country'])
+const roles = table<RolesRow>('roles', ['user_id', 'role'])
 
 describe('execute against a base table', () => {
     let client: Client
@@ -128,5 +136,38 @@ describe('execute against a base table', () => {
         expect(rows.map((row) => row.name).sort()).toEqual(['Alice', 'Carol'])
         const alice = rows.find((row) => row.name === 'Alice')
         expect(alice?.nation).toBe('AU')
+    })
+
+    it('returns the cartesian product of two relations', async () => {
+        const usersAndRoles = product(users, roles)
+
+        const rows = await execute(usersAndRoles, client)
+
+        // 4 users * 3 roles = 12 rows.
+        expect(rows).toHaveLength(12)
+        // Each combined row carries columns from both sides.
+        const sample = rows[0]
+        expect(sample).toHaveProperty('id')
+        expect(sample).toHaveProperty('name')
+        expect(sample).toHaveProperty('user_id')
+        expect(sample).toHaveProperty('role')
+    })
+
+    it('joins two relations on a predicate', async () => {
+        const usersWithRoles = join(users, roles, (user, role) =>
+            equals(user.id, role.user_id),
+        )
+
+        const rows = await execute(usersWithRoles, client)
+
+        // Alice (admin), Carol (admin), Carol (auditor).
+        expect(rows).toHaveLength(3)
+        const alice = rows.find((row) => row.name === 'Alice')
+        expect(alice?.role).toBe('admin')
+        const carolRoles = rows
+            .filter((row) => row.name === 'Carol')
+            .map((row) => row.role)
+            .sort()
+        expect(carolRoles).toEqual(['admin', 'auditor'])
     })
 })

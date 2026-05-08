@@ -3,13 +3,15 @@
 // tree into SQL happens in src/sql/emit.ts.
 //
 // Operators land here as the milestones progress. Currently: table,
-// restrict, project, rename.
+// restrict, project, rename, product, join.
 
 import type { Expression } from './expression.js'
 import type {
+    ProductRelation,
     ProjectRelation,
     Relation,
     RenameRelation,
+    RestrictRelation,
     Row,
 } from './relation.js'
 import { makeRowProxy, type RowProxy } from './column-proxy.js'
@@ -95,6 +97,70 @@ export function rename<
         fromKey,
         toKey,
         columns: renamedColumns,
+    }
+    return node
+}
+
+// Cartesian product of two relations. The combined row type is
+// `LeftRow & RightRow`; the resulting columns array concatenates
+// the two sides in left-then-right order.
+//
+// Classical RA defines the product only when the two sides share no
+// attribute names — otherwise the result has duplicated columns. We
+// enforce the same precondition at runtime: if a column name
+// appears on both sides, the constructor throws and points the
+// caller at the rename operator. (Tightening this to a compile-time
+// check is an open design question on the project plan.)
+export function product<LeftRow extends Row, RightRow extends Row>(
+    left: Relation<LeftRow>,
+    right: Relation<RightRow>,
+): Relation<Prettify<LeftRow & RightRow>> {
+    const leftColumnSet = new Set<string>(left.columns)
+    for (const column of right.columns) {
+        if (leftColumnSet.has(column)) {
+            throw new Error(
+                `cannot take product of relations with shared column "${column}"; ` +
+                    'rename one side first',
+            )
+        }
+    }
+    type CombinedRow = Prettify<LeftRow & RightRow>
+    const combinedColumns = [...left.columns, ...right.columns] as ReadonlyArray<
+        keyof CombinedRow & string
+    >
+    const node: ProductRelation<CombinedRow> = {
+        kind: 'Product',
+        left,
+        right,
+        columns: combinedColumns,
+    }
+    return node
+}
+
+// Join two relations on a predicate. Synthesised as a Restrict over
+// a Product: the predicate receives one column proxy per side, and
+// the resulting tree is restrict(product(left, right), predicate).
+// Naming the operator separately is mostly ergonomic — the user
+// gets two named proxies instead of one merged one.
+export function join<LeftRow extends Row, RightRow extends Row>(
+    left: Relation<LeftRow>,
+    right: Relation<RightRow>,
+    predicate: (
+        leftRow: RowProxy<LeftRow>,
+        rightRow: RowProxy<RightRow>,
+    ) => Expression<boolean>,
+): Relation<Prettify<LeftRow & RightRow>> {
+    const productRelation = product(left, right)
+    const leftProxy = makeRowProxy(left, left.columns)
+    const rightProxy = makeRowProxy(right, right.columns)
+    type CombinedRow = Prettify<LeftRow & RightRow>
+    const node: RestrictRelation<CombinedRow> = {
+        kind: 'Restrict',
+        source: productRelation,
+        predicate: predicate(leftProxy, rightProxy),
+        columns: productRelation.columns as ReadonlyArray<
+            keyof CombinedRow & string
+        >,
     }
     return node
 }

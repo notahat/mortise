@@ -30,6 +30,7 @@ import type {
     Literal,
 } from '../core/expression.js'
 import type {
+    ProductRelation,
     ProjectRelation,
     Relation,
     RenameRelation,
@@ -101,6 +102,8 @@ function emitRelation(
             return emitProject(relation, context)
         case 'Rename':
             return emitRename(relation, context)
+        case 'Product':
+            return emitProduct(relation, context)
     }
 }
 
@@ -195,6 +198,38 @@ function emitRename<RowType extends Row>(
         sql:
             `SELECT ${columnList} ` +
             `FROM (${childEmit.sql}) AS ${quoteIdentifier(alias)}`,
+        alias,
+        aliasMap,
+    }
+}
+
+// Emit a Product as a CROSS JOIN of its two children, wrapped under
+// a single outer alias. The outer wrap is what gives the product a
+// single alias for the EmittedRelation contract — column references
+// from either side are resolved through that alias once any parent
+// wraps this relation.
+function emitProduct<RowType extends Row>(
+    relation: ProductRelation<RowType>,
+    context: EmitContext,
+): EmittedRelation {
+    const leftEmit = emitRelation(relation.left, context)
+    const rightEmit = emitRelation(relation.right, context)
+    const leftAlias = nextAlias(context)
+    const rightAlias = nextAlias(context)
+    const alias = nextAlias(context)
+    const aliasMap = new Map<Relation, string>()
+    for (const key of leftEmit.aliasMap.keys()) {
+        aliasMap.set(key, alias)
+    }
+    for (const key of rightEmit.aliasMap.keys()) {
+        aliasMap.set(key, alias)
+    }
+    aliasMap.set(relation, alias)
+    const innerSql =
+        `SELECT * FROM (${leftEmit.sql}) AS ${quoteIdentifier(leftAlias)} ` +
+        `CROSS JOIN (${rightEmit.sql}) AS ${quoteIdentifier(rightAlias)}`
+    return {
+        sql: `SELECT * FROM (${innerSql}) AS ${quoteIdentifier(alias)}`,
         alias,
         aliasMap,
     }

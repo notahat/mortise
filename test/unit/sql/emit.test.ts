@@ -4,6 +4,8 @@ import {
     and,
     equals,
     greaterThan,
+    join,
+    product,
     project,
     rename,
     restrict,
@@ -18,7 +20,13 @@ interface UsersRow {
     country: string | null
 }
 
+interface RolesRow {
+    user_id: number
+    role: string
+}
+
 const users = table<UsersRow>('users', ['id', 'name', 'age', 'country'])
+const roles = table<RolesRow>('roles', ['user_id', 'role'])
 
 const usersChildSql =
     'SELECT "a1"."id", "a1"."name", "a1"."age", "a1"."country" ' +
@@ -145,5 +153,57 @@ describe('toSql for rename', () => {
 
         expect(result.sql).toContain('"a3"."nation" = $1')
         expect(result.params).toEqual(['AU'])
+    })
+})
+
+describe('toSql for product', () => {
+    it('emits a CROSS JOIN of the two children, wrapped under a single alias', () => {
+        const rolesChildSql =
+            'SELECT "a2"."user_id", "a2"."role" FROM "roles" AS "a2"'
+
+        const usersAndRoles = product(users, roles)
+
+        const result = toSql(usersAndRoles)
+
+        expect(result.sql).toBe(
+            'SELECT * FROM (' +
+                `SELECT * FROM (${usersChildSql}) AS "a3" ` +
+                `CROSS JOIN (${rolesChildSql}) AS "a4"` +
+                ') AS "a5"',
+        )
+        expect(result.params).toEqual([])
+    })
+
+    it('throws when the two sides share a column name', () => {
+        const left = table<{ shared: number }>('left_table', ['shared'])
+        const right = table<{ shared: number }>('right_table', ['shared'])
+
+        expect(() => product(left, right)).toThrow(
+            /shared column.*"shared"/,
+        )
+    })
+})
+
+describe('toSql for join', () => {
+    it('wraps a CROSS JOIN of the two children in a WHERE on the predicate', () => {
+        const rolesChildSql =
+            'SELECT "a2"."user_id", "a2"."role" FROM "roles" AS "a2"'
+        const productSql =
+            'SELECT * FROM (' +
+            `SELECT * FROM (${usersChildSql}) AS "a3" ` +
+            `CROSS JOIN (${rolesChildSql}) AS "a4"` +
+            ') AS "a5"'
+
+        const usersAndRoles = join(users, roles, (user, role) =>
+            equals(user.id, role.user_id),
+        )
+
+        const result = toSql(usersAndRoles)
+
+        expect(result.sql).toBe(
+            `SELECT * FROM (${productSql}) AS "a6" ` +
+                'WHERE ("a6"."id" = "a6"."user_id")',
+        )
+        expect(result.params).toEqual([])
     })
 })

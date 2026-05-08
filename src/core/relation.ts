@@ -4,8 +4,9 @@
 // carries the row shape through the API for type inference; it has
 // no runtime existence.
 //
-// Out of scope until later milestones: Union, Difference, Product,
-// and Join.
+// Out of scope until later milestones: Union and Difference. Join
+// is not a relation variant of its own — we synthesise it as a
+// Restrict over a Product (see src/core/operators.ts).
 
 import type { Expression } from './expression.js'
 
@@ -72,8 +73,22 @@ export interface RenameRelation<RowType extends Row = AnyRow> {
     readonly _rowType?: RowType
 }
 
+// A Product relation is the cartesian product of its two children:
+// every row in `left` paired with every row in `right`. The combined
+// row type is `LeftRow & RightRow`; the runtime representation
+// stores the children as opaque Relations because their row types
+// are wider than (or distinct from) this relation's.
+export interface ProductRelation<RowType extends Row = AnyRow> {
+    readonly kind: 'Product'
+    readonly left: Relation
+    readonly right: Relation
+    readonly columns: ReadonlyArray<keyof RowType & string>
+    readonly _rowType?: RowType
+}
+
 export type Relation<RowType extends Row = AnyRow> =
     | TableRelation<RowType>
     | RestrictRelation<RowType>
     | ProjectRelation<RowType>
     | RenameRelation<RowType>
+    | ProductRelation<RowType>

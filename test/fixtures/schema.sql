@@ -5,8 +5,18 @@ CREATE TABLE users (
     country text
 );
 
+CREATE TABLE roles (
+    user_id integer NOT NULL REFERENCES users(id),
+    role    text    NOT NULL
+);
+
 INSERT INTO users (id, name, age, country) VALUES
     (1, 'Alice', 30, 'AU'),
     (2, 'Bob',   17, 'US'),
     (3, 'Carol', 42, 'AU'),
     (4, 'Dan',   25, NULL);
+
+INSERT INTO roles (user_id, role) VALUES
+    (1, 'admin'),
+    (3, 'admin'),
+    (3, 'auditor');
