@@ -1,7 +1,14 @@
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { and, eq, execute, gt, restrict, table } from '../../src/index.js'
+import {
+    and,
+    equals,
+    execute,
+    greaterThan,
+    restrict,
+    table,
+} from '../../src/index.js'
 
 interface UsersRow {
     id: number
@@ -41,7 +48,7 @@ describe('execute against a base table', () => {
     })
 
     it('returns only rows that satisfy a restrict predicate', async () => {
-        const adults = restrict(users, (u) => gt(u.age, 18))
+        const adults = restrict(users, (row) => greaterThan(row.age, 18))
 
         const rows = await execute(adults, client)
 
@@ -53,8 +60,8 @@ describe('execute against a base table', () => {
     })
 
     it('combines restrict predicates with and', async () => {
-        const aussieAdults = restrict(users, (u) =>
-            and(gt(u.age, 18), eq(u.country, 'AU')),
+        const aussieAdults = restrict(users, (row) =>
+            and(greaterThan(row.age, 18), equals(row.country, 'AU')),
         )
 
         const rows = await execute(aussieAdults, client)
@@ -63,8 +70,8 @@ describe('execute against a base table', () => {
     })
 
     it('preserves the row type through chained restricts', async () => {
-        const adults = restrict(users, (u) => gt(u.age, 18))
-        const aussieAdults = restrict(adults, (u) => eq(u.country, 'AU'))
+        const adults = restrict(users, (row) => greaterThan(row.age, 18))
+        const aussieAdults = restrict(adults, (row) => equals(row.country, 'AU'))
 
         const rows = await execute(aussieAdults, client)
 

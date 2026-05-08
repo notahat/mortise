@@ -8,15 +8,15 @@ export type {
 } from './core/expression.js'
 export type {
     Relation,
-    RestrictRel,
+    RestrictRelation,
     Row,
-    TableRel,
+    TableRelation,
 } from './core/relation.js'
 export type { RowProxy } from './core/column-proxy.js'
 export type { Operand } from './core/builders.js'
 
 export { restrict, table } from './core/operators.js'
-export { and, eq, gt, lit } from './core/builders.js'
+export { and, equals, greaterThan, literal } from './core/builders.js'
 
 export type { EmitResult } from './sql/emit.js'
 export { toSql } from './sql/emit.js'

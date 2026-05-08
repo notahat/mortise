@@ -17,15 +17,15 @@
 
 import type {
     Call,
-    Expression,
     ColumnRef,
+    Expression,
     Literal,
 } from '../core/expression.js'
 import type {
     Relation,
-    RestrictRel,
+    RestrictRelation,
     Row,
-    TableRel,
+    TableRelation,
 } from '../core/relation.js'
 
 export interface EmitResult {
@@ -45,7 +45,7 @@ interface EmitContext {
 // every Relation whose columns are reachable from `sql` via `alias`,
 // so a parent wrapping this fragment knows which sources are now
 // re-published.
-interface RelationEmit {
+interface EmittedRelation {
     readonly sql: string
     readonly alias: string
     readonly aliasMap: ReadonlyMap<Relation, string>
@@ -54,22 +54,27 @@ interface RelationEmit {
 // Compile a Relation expression to SQL. The result is the literal
 // SQL text plus the ordered parameter array — both safe to pass to
 // `pg`'s `client.query(sql, params)`.
-export function toSql<TRow extends Row>(relation: Relation<TRow>): EmitResult {
-    const ctx: EmitContext = { nextAliasNumber: 1, params: [] }
-    const emit = emitRelation(relation, ctx)
-    return { sql: emit.sql, params: ctx.params }
+export function toSql<RowType extends Row>(
+    relation: Relation<RowType>,
+): EmitResult {
+    const context: EmitContext = { nextAliasNumber: 1, params: [] }
+    const emitted = emitRelation(relation, context)
+    return { sql: emitted.sql, params: context.params }
 }
 
-function nextAlias(ctx: EmitContext): string {
-    return `a${ctx.nextAliasNumber++}`
+function nextAlias(context: EmitContext): string {
+    return `a${context.nextAliasNumber++}`
 }
 
-function emitRelation(rel: Relation, ctx: EmitContext): RelationEmit {
-    switch (rel.kind) {
+function emitRelation(
+    relation: Relation,
+    context: EmitContext,
+): EmittedRelation {
+    switch (relation.kind) {
         case 'Table':
-            return emitTable(rel, ctx)
+            return emitTable(relation, context)
         case 'Restrict':
-            return emitRestrict(rel, ctx)
+            return emitRestrict(relation, context)
     }
 }
 
@@ -77,18 +82,20 @@ function emitRelation(rel: Relation, ctx: EmitContext): RelationEmit {
 // The columns are listed explicitly so the rows from Postgres line
 // up with the declared row type even when the live table has more
 // columns than we know about.
-function emitTable<TRow extends Row>(
-    rel: TableRel<TRow>,
-    ctx: EmitContext,
-): RelationEmit {
-    const alias = nextAlias(ctx)
-    const cols = rel.columns
-        .map((c) => `${quoteIdentifier(alias)}.${quoteIdentifier(c)}`)
+function emitTable<RowType extends Row>(
+    relation: TableRelation<RowType>,
+    context: EmitContext,
+): EmittedRelation {
+    const alias = nextAlias(context)
+    const columns = relation.columns
+        .map((column) => `${quoteIdentifier(alias)}.${quoteIdentifier(column)}`)
         .join(', ')
     return {
-        sql: `SELECT ${cols} FROM ${quoteIdentifier(rel.name)} AS ${quoteIdentifier(alias)}`,
+        sql:
+            `SELECT ${columns} ` +
+            `FROM ${quoteIdentifier(relation.name)} AS ${quoteIdentifier(alias)}`,
         alias,
-        aliasMap: new Map<Relation, string>([[rel, alias]]),
+        aliasMap: new Map<Relation, string>([[relation, alias]]),
     }
 }
 
@@ -97,18 +104,18 @@ function emitTable<TRow extends Row>(
 // every column previously published by the child is now accessible,
 // so we rebuild the alias map with that alias before emitting the
 // predicate.
-function emitRestrict<TRow extends Row>(
-    rel: RestrictRel<TRow>,
-    ctx: EmitContext,
-): RelationEmit {
-    const childEmit = emitRelation(rel.source, ctx)
-    const alias = nextAlias(ctx)
+function emitRestrict<RowType extends Row>(
+    relation: RestrictRelation<RowType>,
+    context: EmitContext,
+): EmittedRelation {
+    const childEmit = emitRelation(relation.source, context)
+    const alias = nextAlias(context)
     const aliasMap = new Map<Relation, string>()
     for (const key of childEmit.aliasMap.keys()) {
         aliasMap.set(key, alias)
     }
-    aliasMap.set(rel, alias)
-    const predicateSql = emitExpression(rel.predicate, aliasMap, ctx)
+    aliasMap.set(relation, alias)
+    const predicateSql = emitExpression(relation.predicate, aliasMap, context)
     return {
         sql:
             `SELECT * FROM (${childEmit.sql}) ` +
@@ -121,55 +128,58 @@ function emitRestrict<TRow extends Row>(
 
 // Emit a scalar expression. Column references are resolved through
 // the supplied alias map; literals push onto the parameter array and
-// emit a `$N` placeholder; calls dispatch to a per-op SQL fragment.
+// emit a `$N` placeholder; calls dispatch to a per-operator SQL
+// fragment.
 function emitExpression(
-    expr: Expression,
+    expression: Expression,
     aliasMap: ReadonlyMap<Relation, string>,
-    ctx: EmitContext,
+    context: EmitContext,
 ): string {
-    switch (expr.kind) {
+    switch (expression.kind) {
         case 'ColumnRef':
-            return emitColumnRef(expr, aliasMap)
+            return emitColumnRef(expression, aliasMap)
         case 'Literal':
-            return emitLiteral(expr, ctx)
+            return emitLiteral(expression, context)
         case 'Call':
-            return emitCall(expr, aliasMap, ctx)
+            return emitCall(expression, aliasMap, context)
     }
 }
 
 function emitColumnRef(
-    expr: ColumnRef,
+    expression: ColumnRef,
     aliasMap: ReadonlyMap<Relation, string>,
 ): string {
-    const alias = aliasMap.get(expr.source)
+    const alias = aliasMap.get(expression.source)
     if (alias === undefined) {
         throw new Error(
-            `column reference to a relation not in scope: "${expr.column}"`,
+            `column reference to a relation not in scope: "${expression.column}"`,
         )
     }
-    return `${quoteIdentifier(alias)}.${quoteIdentifier(expr.column)}`
+    return `${quoteIdentifier(alias)}.${quoteIdentifier(expression.column)}`
 }
 
-function emitLiteral(expr: Literal, ctx: EmitContext): string {
-    ctx.params.push(expr.value)
-    return `$${ctx.params.length}`
+function emitLiteral(expression: Literal, context: EmitContext): string {
+    context.params.push(expression.value)
+    return `$${context.params.length}`
 }
 
 function emitCall(
-    expr: Call,
+    expression: Call,
     aliasMap: ReadonlyMap<Relation, string>,
-    ctx: EmitContext,
+    context: EmitContext,
 ): string {
-    const args = expr.args.map((arg) => emitExpression(arg, aliasMap, ctx))
-    switch (expr.op) {
-        case 'eq':
-            return `(${args[0]} = ${args[1]})`
-        case 'gt':
-            return `(${args[0]} > ${args[1]})`
+    const operands = expression.operands.map((operand) =>
+        emitExpression(operand, aliasMap, context),
+    )
+    switch (expression.operator) {
+        case 'equals':
+            return `(${operands[0]} = ${operands[1]})`
+        case 'greaterThan':
+            return `(${operands[0]} > ${operands[1]})`
         case 'and':
-            return `(${args.join(' AND ')})`
+            return `(${operands.join(' AND ')})`
         default:
-            throw new Error(`unknown call op: "${expr.op}"`)
+            throw new Error(`unknown call operator: "${expression.operator}"`)
     }
 }
 

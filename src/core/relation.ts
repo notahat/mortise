@@ -1,8 +1,8 @@
 // The Relation algebraic data type. A Relation describes a query
 // expression as a tree of operator nodes; the SQL emitter walks this
-// tree to produce SQL. The TRow type parameter is a phantom that
-// carries the row shape through the API for type inference; it has no
-// runtime existence.
+// tree to produce SQL. The RowType type parameter is a phantom that
+// carries the row shape through the API for type inference; it has
+// no runtime existence.
 //
 // Out of scope until later milestones: Project, Rename, Union,
 // Difference, Product, and Join.
@@ -29,25 +29,25 @@ type AnyRow = Record<string, any>
 // is carried at runtime so the emitter can produce explicit column
 // lists rather than `SELECT *`, which keeps the wire result aligned
 // with the row type the user declared.
-export interface TableRel<TRow extends Row = AnyRow> {
+export interface TableRelation<RowType extends Row = AnyRow> {
     readonly kind: 'Table'
     readonly name: string
-    readonly columns: ReadonlyArray<keyof TRow & string>
-    readonly _row?: TRow
+    readonly columns: ReadonlyArray<keyof RowType & string>
+    readonly _rowType?: RowType
 }
 
 // A Restrict relation filters its source to rows that satisfy the
 // boolean predicate. The published column set is unchanged from the
 // source, so we carry the same column list — it lets the SQL emitter
 // and the column proxy work uniformly over any Relation node.
-export interface RestrictRel<TRow extends Row = AnyRow> {
+export interface RestrictRelation<RowType extends Row = AnyRow> {
     readonly kind: 'Restrict'
-    readonly source: Relation<TRow>
+    readonly source: Relation<RowType>
     readonly predicate: Expression<boolean>
-    readonly columns: ReadonlyArray<keyof TRow & string>
-    readonly _row?: TRow
+    readonly columns: ReadonlyArray<keyof RowType & string>
+    readonly _rowType?: RowType
 }
 
-export type Relation<TRow extends Row = AnyRow> =
-    | TableRel<TRow>
-    | RestrictRel<TRow>
+export type Relation<RowType extends Row = AnyRow> =
+    | TableRelation<RowType>
+    | RestrictRelation<RowType>

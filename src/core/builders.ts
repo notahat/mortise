@@ -3,30 +3,30 @@
 // expressions (e.g. column refs from the proxy) or raw JS values;
 // the latter are auto-wrapped in Literal nodes via `lift`.
 //
-// For M2 we expose the minimum needed to filter rows: lit, eq, gt,
-// and. Other operators (lt, neq, or, not, isNull, ...) come in
-// later milestones.
+// For M2 we expose the minimum needed to filter rows: literal,
+// equals, greaterThan, and. Other operators (lessThan, notEquals,
+// or, not, isNull, ...) come in later milestones.
 
 import type { Expression } from './expression.js'
 
 // Either an existing Expression or a raw JS value to be lifted into
-// a Literal. The builders accept both spellings so `gt(u.age, 18)`
-// reads naturally.
-export type Operand<TValue> = Expression<TValue> | TValue
+// a Literal. The builders accept both spellings so `greaterThan(row.age,
+// 18)` reads naturally.
+export type Operand<ValueType> = Expression<ValueType> | ValueType
 
 // Wrap a JS value in a Literal expression node. Existing Expression
 // values are returned unchanged.
-export function lit<TValue>(value: TValue): Expression<TValue> {
+export function literal<ValueType>(value: ValueType): Expression<ValueType> {
     return { kind: 'Literal', value }
 }
 
 // Lift a raw value to a Literal if necessary. Used internally by the
 // other builders so they accept either spelling for an operand.
-function lift<TValue>(operand: Operand<TValue>): Expression<TValue> {
+function lift<ValueType>(operand: Operand<ValueType>): Expression<ValueType> {
     if (isExpression(operand)) {
         return operand
     }
-    return lit(operand)
+    return literal(operand)
 }
 
 // Type-guard distinguishing existing Expression nodes from raw JS
@@ -39,28 +39,36 @@ function isExpression(value: unknown): value is Expression {
 }
 
 // Equality. Symmetric: both sides must have the same value type.
-export function eq<TValue>(
-    left: Operand<TValue>,
-    right: Operand<TValue>,
+export function equals<ValueType>(
+    left: Operand<ValueType>,
+    right: Operand<ValueType>,
 ): Expression<boolean> {
-    return { kind: 'Call', op: 'eq', args: [lift(left), lift(right)] }
+    return {
+        kind: 'Call',
+        operator: 'equals',
+        operands: [lift(left), lift(right)],
+    }
 }
 
 // Greater-than on numbers. We restrict to numbers for now; string
 // and date comparisons can be added when needed.
-export function gt(
+export function greaterThan(
     left: Operand<number>,
     right: Operand<number>,
 ): Expression<boolean> {
-    return { kind: 'Call', op: 'gt', args: [lift(left), lift(right)] }
+    return {
+        kind: 'Call',
+        operator: 'greaterThan',
+        operands: [lift(left), lift(right)],
+    }
 }
 
 // Logical AND of any number of boolean expressions. The emitter
-// joins the arguments with ` AND `; an empty `and()` would be
-// nonsensical, so the type system requires at least one argument is
-// a job for a future milestone if it matters.
+// joins the operands with ` AND `; an empty `and()` would be
+// nonsensical, so requiring at least one operand at the type level
+// is a job for a future milestone if it matters.
 export function and(
-    ...args: ReadonlyArray<Expression<boolean>>
+    ...operands: ReadonlyArray<Expression<boolean>>
 ): Expression<boolean> {
-    return { kind: 'Call', op: 'and', args }
+    return { kind: 'Call', operator: 'and', operands }
 }

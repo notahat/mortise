@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { and, eq, gt, restrict, table, toSql } from '../../../src/index.js'
+import {
+    and,
+    equals,
+    greaterThan,
+    restrict,
+    table,
+    toSql,
+} from '../../../src/index.js'
 
 interface UsersRow {
     id: number
@@ -33,7 +40,7 @@ describe('toSql for a base table', () => {
 
 describe('toSql for restrict', () => {
     it('wraps the source in a subselect and adds a WHERE clause', () => {
-        const adults = restrict(users, (u) => gt(u.age, 18))
+        const adults = restrict(users, (row) => greaterThan(row.age, 18))
 
         const result = toSql(adults)
 
@@ -47,8 +54,8 @@ describe('toSql for restrict', () => {
     })
 
     it('combines predicates with and, parameterising every literal', () => {
-        const filtered = restrict(users, (u) =>
-            and(gt(u.age, 18), eq(u.country, 'AU')),
+        const filtered = restrict(users, (row) =>
+            and(greaterThan(row.age, 18), equals(row.country, 'AU')),
         )
 
         const result = toSql(filtered)
@@ -63,8 +70,8 @@ describe('toSql for restrict', () => {
     })
 
     it('nests subselects when restrict is chained', () => {
-        const adults = restrict(users, (u) => gt(u.age, 18))
-        const aussieAdults = restrict(adults, (u) => eq(u.country, 'AU'))
+        const adults = restrict(users, (row) => greaterThan(row.age, 18))
+        const aussieAdults = restrict(adults, (row) => equals(row.country, 'AU'))
 
         const result = toSql(aussieAdults)
 

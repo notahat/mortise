@@ -9,15 +9,15 @@ import type { Relation, Row } from '../core/relation.js'
 import { toSql } from '../sql/emit.js'
 
 // Execute a Relation against the supplied pg client or pool and
-// return the resulting rows. The cast to TRow[] is the trust point:
-// the row type comes from how the caller constructed the Relation,
-// and the emitter selects exactly those columns, so the cast holds
-// when the live schema matches what was declared.
-export async function execute<TRow extends Row>(
-  relation: Relation<TRow>,
-  client: Client | Pool,
-): Promise<TRow[]> {
-  const { sql, params } = toSql(relation)
-  const result = await client.query(sql, [...params])
-  return result.rows as TRow[]
+// return the resulting rows. The cast to RowType[] is the trust
+// point: the row type comes from how the caller constructed the
+// Relation, and the emitter selects exactly those columns, so the
+// cast holds when the live schema matches what was declared.
+export async function execute<RowType extends Row>(
+    relation: Relation<RowType>,
+    client: Client | Pool,
+): Promise<RowType[]> {
+    const { sql, params } = toSql(relation)
+    const result = await client.query(sql, [...params])
+    return result.rows as RowType[]
 }

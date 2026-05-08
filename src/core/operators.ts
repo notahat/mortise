@@ -13,10 +13,10 @@ import { makeRowProxy, type RowProxy } from './column-proxy.js'
 // row type as a generic parameter and a list of columns matching
 // that type's keys; the latter is used by the emitter to produce an
 // explicit column list and to drive predicate proxies.
-export function table<TRow extends Row>(
+export function table<RowType extends Row>(
     name: string,
-    columns: ReadonlyArray<keyof TRow & string>,
-): Relation<TRow> {
+    columns: ReadonlyArray<keyof RowType & string>,
+): Relation<RowType> {
     return { kind: 'Table', name, columns }
 }
 
@@ -24,10 +24,10 @@ export function table<TRow extends Row>(
 // a lambda that receives a column proxy whose property accesses
 // produce ColumnRef values; combining those with the expression
 // builders (eq, gt, and, ...) yields the predicate expression.
-export function restrict<TRow extends Row>(
-    source: Relation<TRow>,
-    predicate: (row: RowProxy<TRow>) => Expression<boolean>,
-): Relation<TRow> {
+export function restrict<RowType extends Row>(
+    source: Relation<RowType>,
+    predicate: (row: RowProxy<RowType>) => Expression<boolean>,
+): Relation<RowType> {
     const proxy = makeRowProxy(source, source.columns)
     return {
         kind: 'Restrict',
