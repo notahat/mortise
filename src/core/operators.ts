@@ -14,6 +14,12 @@ import type {
 } from './relation.js'
 import { makeRowProxy, type RowProxy } from './column-proxy.js'
 
+// Force TypeScript to display a computed object type as a flat
+// object literal rather than as the chain of operations that
+// produced it. Structurally identical to the input — only the
+// hover/error rendering changes — so assignability is unaffected.
+type Prettify<RowType> = { [Key in keyof RowType]: RowType[Key] } & {}
+
 // Build a Relation node for a base table. The caller supplies the
 // row type as a generic parameter and a list of columns matching
 // that type's keys; the latter is used by the emitter to produce an
@@ -44,16 +50,16 @@ export function restrict<RowType extends Row>(
 }
 
 // Narrow a relation to a chosen subset of columns. The result type
-// is `Pick<RowType, ...>` so downstream operators see only the
-// projected columns.
+// is the picked subset, prettified so editor hovers display it as a
+// flat object literal instead of `Pick<UsersRow, 'id' | 'name'>`.
 export function project<
     RowType extends Row,
     SelectedKeys extends ReadonlyArray<keyof RowType & string>,
 >(
     source: Relation<RowType>,
     ...columns: SelectedKeys
-): Relation<Pick<RowType, SelectedKeys[number]>> {
-    type ProjectedRow = Pick<RowType, SelectedKeys[number]>
+): Relation<Prettify<Pick<RowType, SelectedKeys[number]>>> {
+    type ProjectedRow = Prettify<Pick<RowType, SelectedKeys[number]>>
     const node: ProjectRelation<ProjectedRow> = {
         kind: 'Project',
         source,
@@ -63,7 +69,9 @@ export function project<
 }
 
 // Rename a single column. The result type substitutes `toKey` for
-// `fromKey` in the row shape.
+// `fromKey` in the row shape, prettified so the result reads as a
+// single flat object instead of `Omit<UsersRow, 'country'> & { nation:
+// ... }`.
 export function rename<
     RowType extends Row,
     FromKey extends keyof RowType & string,
@@ -72,10 +80,12 @@ export function rename<
     source: Relation<RowType>,
     fromKey: FromKey,
     toKey: ToKey,
-): Relation<Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }> {
-    type RenamedRow = Omit<RowType, FromKey> & {
-        [Key in ToKey]: RowType[FromKey]
-    }
+): Relation<
+    Prettify<Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }>
+> {
+    type RenamedRow = Prettify<
+        Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }
+    >
     const renamedColumns = source.columns.map((column) =>
         column === fromKey ? toKey : column,
     ) as ReadonlyArray<keyof RenamedRow & string>
