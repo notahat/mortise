@@ -6,7 +6,7 @@
 import type { Client, Pool } from 'pg'
 
 import type { Relation, Row } from '../core/relation.js'
-import { toSql } from '../sql/emit.js'
+import { toSql, type ToSqlOptions } from '../sql/emit.js'
 
 // Execute a Relation against the supplied pg client or pool and
 // return the resulting rows. The cast to RowType[] is the trust
@@ -16,8 +16,9 @@ import { toSql } from '../sql/emit.js'
 export async function execute<RowType extends Row>(
     relation: Relation<RowType>,
     client: Client | Pool,
+    options?: ToSqlOptions,
 ): Promise<RowType[]> {
-    const { sql, params } = toSql(relation)
+    const { sql, params } = toSql(relation, options)
     const result = await client.query(sql, [...params])
     return result.rows as RowType[]
 }

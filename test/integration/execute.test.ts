@@ -6,6 +6,8 @@ import {
     equals,
     execute,
     greaterThan,
+    project,
+    rename,
     restrict,
     table,
 } from '../../src/index.js'
@@ -71,7 +73,9 @@ describe('execute against a base table', () => {
 
     it('preserves the row type through chained restricts', async () => {
         const adults = restrict(users, (row) => greaterThan(row.age, 18))
-        const aussieAdults = restrict(adults, (row) => equals(row.country, 'AU'))
+        const aussieAdults = restrict(adults, (row) =>
+            equals(row.country, 'AU'),
+        )
 
         const rows = await execute(aussieAdults, client)
 
@@ -81,5 +85,48 @@ describe('execute against a base table', () => {
             age: 30,
             country: 'AU',
         })
+    })
+
+    it('returns rows narrowed to the projected columns', async () => {
+        const idsAndNames = project(users, 'id', 'name')
+
+        const rows = await execute(idsAndNames, client)
+
+        const alice = rows.find((row) => row.name === 'Alice')
+        expect(alice).toEqual({ id: 1, name: 'Alice' })
+    })
+
+    it('keeps duplicate values under default bag semantics', async () => {
+        const countries = project(users, 'country')
+
+        const rows = await execute(countries, client)
+
+        expect(rows).toHaveLength(4)
+    })
+
+    it('removes duplicate rows under set semantics', async () => {
+        const countries = project(users, 'country')
+
+        const rows = await execute(countries, client, { semantics: 'set' })
+
+        const countryValues = rows
+            .map((row) => row.country)
+            .sort((left, right) => {
+                if (left === null) return -1
+                if (right === null) return 1
+                return left < right ? -1 : left > right ? 1 : 0
+            })
+        expect(countryValues).toEqual([null, 'AU', 'US'])
+    })
+
+    it('exposes a renamed column to a wrapping restrict', async () => {
+        const renamed = rename(users, 'country', 'nation')
+        const aussies = restrict(renamed, (row) => equals(row.nation, 'AU'))
+
+        const rows = await execute(aussies, client)
+
+        expect(rows.map((row) => row.name).sort()).toEqual(['Alice', 'Carol'])
+        const alice = rows.find((row) => row.name === 'Alice')
+        expect(alice?.nation).toBe('AU')
     })
 })

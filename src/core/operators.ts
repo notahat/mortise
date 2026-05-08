@@ -3,10 +3,15 @@
 // tree into SQL happens in src/sql/emit.ts.
 //
 // Operators land here as the milestones progress. Currently: table,
-// restrict.
+// restrict, project, rename.
 
 import type { Expression } from './expression.js'
-import type { Relation, Row } from './relation.js'
+import type {
+    ProjectRelation,
+    Relation,
+    RenameRelation,
+    Row,
+} from './relation.js'
 import { makeRowProxy, type RowProxy } from './column-proxy.js'
 
 // Build a Relation node for a base table. The caller supplies the
@@ -23,7 +28,8 @@ export function table<RowType extends Row>(
 // Filter a relation to rows satisfying `predicate`. The predicate is
 // a lambda that receives a column proxy whose property accesses
 // produce ColumnRef values; combining those with the expression
-// builders (eq, gt, and, ...) yields the predicate expression.
+// builders (equals, greaterThan, and, ...) yields the predicate
+// expression.
 export function restrict<RowType extends Row>(
     source: Relation<RowType>,
     predicate: (row: RowProxy<RowType>) => Expression<boolean>,
@@ -35,4 +41,50 @@ export function restrict<RowType extends Row>(
         predicate: predicate(proxy),
         columns: source.columns,
     }
+}
+
+// Narrow a relation to a chosen subset of columns. The result type
+// is `Pick<RowType, ...>` so downstream operators see only the
+// projected columns.
+export function project<
+    RowType extends Row,
+    SelectedKeys extends ReadonlyArray<keyof RowType & string>,
+>(
+    source: Relation<RowType>,
+    ...columns: SelectedKeys
+): Relation<Pick<RowType, SelectedKeys[number]>> {
+    type ProjectedRow = Pick<RowType, SelectedKeys[number]>
+    const node: ProjectRelation<ProjectedRow> = {
+        kind: 'Project',
+        source,
+        columns: columns as ReadonlyArray<keyof ProjectedRow & string>,
+    }
+    return node
+}
+
+// Rename a single column. The result type substitutes `toKey` for
+// `fromKey` in the row shape.
+export function rename<
+    RowType extends Row,
+    FromKey extends keyof RowType & string,
+    ToKey extends string,
+>(
+    source: Relation<RowType>,
+    fromKey: FromKey,
+    toKey: ToKey,
+): Relation<Omit<RowType, FromKey> & { [Key in ToKey]: RowType[FromKey] }> {
+    type RenamedRow = Omit<RowType, FromKey> & {
+        [Key in ToKey]: RowType[FromKey]
+    }
+    const renamedColumns = source.columns.map((column) =>
+        column === fromKey ? toKey : column,
+    ) as ReadonlyArray<keyof RenamedRow & string>
+    const node: RenameRelation<RenamedRow> = {
+        kind: 'Rename',
+        source,
+        fromKey,
+        toKey,
+        columns: renamedColumns,
+    }
+    return node
 }

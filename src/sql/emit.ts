@@ -14,6 +14,14 @@
 // every relation that was published by the child is now reachable
 // via aN — so we re-key the alias map to that aN before emitting any
 // expressions in the wrapping scope.
+//
+// Open design question: set vs bag semantics. Classical relational
+// algebra is set-based; SQL is bag-based. We surface the choice as
+// an option on toSql / execute; under `set` semantics Project emits
+// SELECT DISTINCT and (later) Union/Difference will emit UNION /
+// EXCEPT (without ALL). Under `bag` (the default, matching SQL's
+// natural behaviour) the explicit deduplication is omitted. Whether
+// `bag` or `set` should be the long-term default is unresolved.
 
 import type {
     Call,
@@ -22,11 +30,19 @@ import type {
     Literal,
 } from '../core/expression.js'
 import type {
+    ProjectRelation,
     Relation,
+    RenameRelation,
     RestrictRelation,
     Row,
     TableRelation,
 } from '../core/relation.js'
+
+export type Semantics = 'set' | 'bag'
+
+export interface ToSqlOptions {
+    readonly semantics?: Semantics
+}
 
 export interface EmitResult {
     readonly sql: string
@@ -39,6 +55,7 @@ export interface EmitResult {
 interface EmitContext {
     nextAliasNumber: number
     readonly params: unknown[]
+    readonly semantics: Semantics
 }
 
 // The result of emitting a single Relation node. `aliasMap` records
@@ -56,8 +73,13 @@ interface EmittedRelation {
 // `pg`'s `client.query(sql, params)`.
 export function toSql<RowType extends Row>(
     relation: Relation<RowType>,
+    options: ToSqlOptions = {},
 ): EmitResult {
-    const context: EmitContext = { nextAliasNumber: 1, params: [] }
+    const context: EmitContext = {
+        nextAliasNumber: 1,
+        params: [],
+        semantics: options.semantics ?? 'bag',
+    }
     const emitted = emitRelation(relation, context)
     return { sql: emitted.sql, params: context.params }
 }
@@ -75,6 +97,10 @@ function emitRelation(
             return emitTable(relation, context)
         case 'Restrict':
             return emitRestrict(relation, context)
+        case 'Project':
+            return emitProject(relation, context)
+        case 'Rename':
+            return emitRename(relation, context)
     }
 }
 
@@ -87,12 +113,12 @@ function emitTable<RowType extends Row>(
     context: EmitContext,
 ): EmittedRelation {
     const alias = nextAlias(context)
-    const columns = relation.columns
-        .map((column) => `${quoteIdentifier(alias)}.${quoteIdentifier(column)}`)
+    const columnList = relation.columns
+        .map((column) => qualify(alias, column))
         .join(', ')
     return {
         sql:
-            `SELECT ${columns} ` +
+            `SELECT ${columnList} ` +
             `FROM ${quoteIdentifier(relation.name)} AS ${quoteIdentifier(alias)}`,
         alias,
         aliasMap: new Map<Relation, string>([[relation, alias]]),
@@ -110,11 +136,7 @@ function emitRestrict<RowType extends Row>(
 ): EmittedRelation {
     const childEmit = emitRelation(relation.source, context)
     const alias = nextAlias(context)
-    const aliasMap = new Map<Relation, string>()
-    for (const key of childEmit.aliasMap.keys()) {
-        aliasMap.set(key, alias)
-    }
-    aliasMap.set(relation, alias)
+    const aliasMap = republish(childEmit.aliasMap, relation, alias)
     const predicateSql = emitExpression(relation.predicate, aliasMap, context)
     return {
         sql:
@@ -124,6 +146,76 @@ function emitRestrict<RowType extends Row>(
         alias,
         aliasMap,
     }
+}
+
+// Emit a Project by wrapping its child and selecting only the
+// projected columns. Under set semantics the SELECT becomes SELECT
+// DISTINCT, which is RA-correct (a relation has no duplicates) but
+// not how SQL projects by default.
+function emitProject<RowType extends Row>(
+    relation: ProjectRelation<RowType>,
+    context: EmitContext,
+): EmittedRelation {
+    const childEmit = emitRelation(relation.source, context)
+    const alias = nextAlias(context)
+    const aliasMap = republish(childEmit.aliasMap, relation, alias)
+    const distinct = context.semantics === 'set' ? 'DISTINCT ' : ''
+    const columnList = relation.columns
+        .map((column) => qualify(alias, column))
+        .join(', ')
+    return {
+        sql:
+            `SELECT ${distinct}${columnList} ` +
+            `FROM (${childEmit.sql}) AS ${quoteIdentifier(alias)}`,
+        alias,
+        aliasMap,
+    }
+}
+
+// Emit a Rename by wrapping its child and reselecting all of the
+// source's columns, with the renamed column carrying an `AS new_name`
+// alias so the outer scope sees the new name.
+function emitRename<RowType extends Row>(
+    relation: RenameRelation<RowType>,
+    context: EmitContext,
+): EmittedRelation {
+    const childEmit = emitRelation(relation.source, context)
+    const alias = nextAlias(context)
+    const aliasMap = republish(childEmit.aliasMap, relation, alias)
+    const columnList = relation.source.columns
+        .map((column) => {
+            const reference = qualify(alias, column)
+            if (column === relation.fromKey) {
+                return `${reference} AS ${quoteIdentifier(relation.toKey)}`
+            }
+            return reference
+        })
+        .join(', ')
+    return {
+        sql:
+            `SELECT ${columnList} ` +
+            `FROM (${childEmit.sql}) AS ${quoteIdentifier(alias)}`,
+        alias,
+        aliasMap,
+    }
+}
+
+// Build the alias map for a wrapping operator. After wrapping a
+// child as `(<child>) AS alias`, every relation previously
+// published by the child is now reachable via `alias`; this helper
+// re-keys the child's alias map and adds the wrapping relation
+// itself.
+function republish(
+    childAliasMap: ReadonlyMap<Relation, string>,
+    wrapping: Relation,
+    alias: string,
+): Map<Relation, string> {
+    const aliasMap = new Map<Relation, string>()
+    for (const key of childAliasMap.keys()) {
+        aliasMap.set(key, alias)
+    }
+    aliasMap.set(wrapping, alias)
+    return aliasMap
 }
 
 // Emit a scalar expression. Column references are resolved through
@@ -155,7 +247,7 @@ function emitColumnRef(
             `column reference to a relation not in scope: "${expression.column}"`,
         )
     }
-    return `${quoteIdentifier(alias)}.${quoteIdentifier(expression.column)}`
+    return qualify(alias, expression.column)
 }
 
 function emitLiteral(expression: Literal, context: EmitContext): string {
@@ -181,6 +273,11 @@ function emitCall(
         default:
             throw new Error(`unknown call operator: "${expression.operator}"`)
     }
+}
+
+// Qualify a column name with an alias, quoting both parts.
+function qualify(alias: string, column: string): string {
+    return `${quoteIdentifier(alias)}.${quoteIdentifier(column)}`
 }
 
 // Quote a SQL identifier (table, column, or alias name) by wrapping

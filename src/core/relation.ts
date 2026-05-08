@@ -4,8 +4,8 @@
 // carries the row shape through the API for type inference; it has
 // no runtime existence.
 //
-// Out of scope until later milestones: Project, Rename, Union,
-// Difference, Product, and Join.
+// Out of scope until later milestones: Union, Difference, Product,
+// and Join.
 
 import type { Expression } from './expression.js'
 
@@ -48,6 +48,32 @@ export interface RestrictRelation<RowType extends Row = AnyRow> {
     readonly _rowType?: RowType
 }
 
+// A Project relation narrows its source to a chosen subset of
+// columns. The source's row type is wider than this relation's, so
+// we store source as the unparameterised Relation rather than
+// pinning it to RowType.
+export interface ProjectRelation<RowType extends Row = AnyRow> {
+    readonly kind: 'Project'
+    readonly source: Relation
+    readonly columns: ReadonlyArray<keyof RowType & string>
+    readonly _rowType?: RowType
+}
+
+// A Rename relation reshapes its source's column list by replacing
+// one column name with another. `fromKey` and `toKey` carry the
+// rename at runtime so the emitter can produce `... AS new_name`;
+// `columns` is the post-rename list.
+export interface RenameRelation<RowType extends Row = AnyRow> {
+    readonly kind: 'Rename'
+    readonly source: Relation
+    readonly fromKey: string
+    readonly toKey: string
+    readonly columns: ReadonlyArray<keyof RowType & string>
+    readonly _rowType?: RowType
+}
+
 export type Relation<RowType extends Row = AnyRow> =
     | TableRelation<RowType>
     | RestrictRelation<RowType>
+    | ProjectRelation<RowType>
+    | RenameRelation<RowType>
