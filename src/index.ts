@@ -31,3 +31,5 @@ export type { EmitResult, Semantics, ToSqlOptions } from "./sql/emit.js"
 export { toSql } from "./sql/emit.js"
 
 export { execute } from "./runtime/execute.js"
+
+export { pipe } from "./pipe.js"
