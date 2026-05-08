@@ -16,20 +16,10 @@ describe("execute project", () => {
     expect(alice).toEqual({ id: 1, name: "Alice" })
   })
 
-  it("keeps duplicate values under default bag semantics", async () => {
+  it("removes duplicate rows by default (set semantics)", async () => {
     const countries = project(users, "country")
 
     const rows = await execute(countries, testClient.current())
-
-    expect(rows).toHaveLength(4)
-  })
-
-  it("removes duplicate rows under set semantics", async () => {
-    const countries = project(users, "country")
-
-    const rows = await execute(countries, testClient.current(), {
-      semantics: "set",
-    })
 
     const countryValues = rows
       .map((row) => row.country)
@@ -39,5 +29,15 @@ describe("execute project", () => {
         return left < right ? -1 : left > right ? 1 : 0
       })
     expect(countryValues).toEqual([null, "AU", "US"])
+  })
+
+  it("keeps duplicate values under bag semantics", async () => {
+    const countries = project(users, "country")
+
+    const rows = await execute(countries, testClient.current(), {
+      semantics: "bag",
+    })
+
+    expect(rows).toHaveLength(4)
   })
 })

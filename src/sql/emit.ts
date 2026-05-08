@@ -15,13 +15,14 @@
 // via aN — so we re-key the alias map to that aN before emitting any
 // expressions in the wrapping scope.
 //
-// Open design question: set vs bag semantics. Classical relational
-// algebra is set-based; SQL is bag-based. We surface the choice as
-// an option on toSql / execute; under `set` semantics Project emits
-// SELECT DISTINCT and (later) Union/Difference will emit UNION /
-// EXCEPT (without ALL). Under `bag` (the default, matching SQL's
-// natural behaviour) the explicit deduplication is omitted. Whether
-// `bag` or `set` should be the long-term default is unresolved.
+// Set vs bag semantics. Classical relational algebra is set-based;
+// SQL is bag-based. We default to `set` so the library's behaviour
+// matches the algebra it implements: Project emits SELECT DISTINCT,
+// Union emits UNION (not UNION ALL), Difference emits EXCEPT (not
+// EXCEPT ALL). Callers can opt into `bag` semantics on toSql /
+// execute to get SQL's natural behaviour back — useful when the
+// performance cost of deduplication matters, or when reading the
+// emitted SQL needs to feel idiomatic.
 
 import type {
   Call,
@@ -81,7 +82,7 @@ export function toSql<RowType extends Row>(
   const context: EmitContext = {
     nextAliasNumber: 1,
     params: [],
-    semantics: options.semantics ?? "bag",
+    semantics: options.semantics ?? "set",
   }
   const emitted = emitRelation(relation, context)
   return { sql: emitted.sql, params: context.params }

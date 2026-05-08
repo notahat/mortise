@@ -19,20 +19,20 @@ const rightCanonical =
   `FROM (${usersChildA2}) AS "a4"`
 
 describe("toSql for difference", () => {
-  it("emits EXCEPT ALL by default (bag semantics)", () => {
+  it("emits EXCEPT by default (set semantics)", () => {
     const result = toSql(difference(users, users))
 
     expect(result.sql).toBe(
-      `SELECT * FROM ((${leftCanonical}) EXCEPT ALL (${rightCanonical})) AS "a5"`,
+      `SELECT * FROM ((${leftCanonical}) EXCEPT (${rightCanonical})) AS "a5"`,
     )
     expect(result.params).toEqual([])
   })
 
-  it("emits EXCEPT under set semantics", () => {
-    const result = toSql(difference(users, users), { semantics: "set" })
+  it("emits EXCEPT ALL under bag semantics", () => {
+    const result = toSql(difference(users, users), { semantics: "bag" })
 
     expect(result.sql).toBe(
-      `SELECT * FROM ((${leftCanonical}) EXCEPT (${rightCanonical})) AS "a5"`,
+      `SELECT * FROM ((${leftCanonical}) EXCEPT ALL (${rightCanonical})) AS "a5"`,
     )
   })
 })

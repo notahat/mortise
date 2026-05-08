@@ -22,20 +22,20 @@ const rightCanonical =
   `FROM (${usersChildA2}) AS "a4"`
 
 describe("toSql for union", () => {
-  it("emits UNION ALL by default (bag semantics)", () => {
+  it("emits UNION by default (set semantics)", () => {
     const result = toSql(union(users, users))
 
     expect(result.sql).toBe(
-      `SELECT * FROM ((${leftCanonical}) UNION ALL (${rightCanonical})) AS "a5"`,
+      `SELECT * FROM ((${leftCanonical}) UNION (${rightCanonical})) AS "a5"`,
     )
     expect(result.params).toEqual([])
   })
 
-  it("emits UNION under set semantics", () => {
-    const result = toSql(union(users, users), { semantics: "set" })
+  it("emits UNION ALL under bag semantics", () => {
+    const result = toSql(union(users, users), { semantics: "bag" })
 
     expect(result.sql).toBe(
-      `SELECT * FROM ((${leftCanonical}) UNION (${rightCanonical})) AS "a5"`,
+      `SELECT * FROM ((${leftCanonical}) UNION ALL (${rightCanonical})) AS "a5"`,
     )
   })
 
