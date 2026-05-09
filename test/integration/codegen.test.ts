@@ -11,7 +11,12 @@ describe("introspect", () => {
     const tables = await introspect(testClient.current(), "public")
 
     const tableNames = tables.map((row) => row.name).sort()
-    expect(tableNames).toEqual(["roles", "users"])
+    expect(tableNames).toEqual([
+      "enrollments",
+      "required_courses",
+      "roles",
+      "users",
+    ])
   })
 
   it("captures column names, types, and nullability for users", async () => {

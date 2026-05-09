@@ -15,5 +15,21 @@ export interface RolesRow {
   role: string
 }
 
+export interface EnrollmentsRow {
+  student_id: number
+  course: string
+}
+
+export interface RequiredCoursesRow {
+  course: string
+}
+
 export const users = table<UsersRow>("users", ["id", "name", "age", "country"])
 export const roles = table<RolesRow>("roles", ["user_id", "role"])
+export const enrollments = table<EnrollmentsRow>("enrollments", [
+  "student_id",
+  "course",
+])
+export const requiredCourses = table<RequiredCoursesRow>("required_courses", [
+  "course",
+])
