@@ -6,8 +6,9 @@ expressions and getting typed rows back.
 The goal is to feel the shape of relational algebra by implementing it
 faithfully — including the places where it doesn't translate cleanly to
 SQL. Operators are Codd's classical six (restrict, project, rename,
-union, difference, product) plus join as derived. The library defaults
-to set semantics, matching the algebra; bag semantics is opt-in.
+union, difference, product), plus join as derived, plus division. The
+library defaults to set semantics, matching the algebra; bag semantics
+is opt-in.
 
 ## Setup
 
@@ -52,6 +53,39 @@ const { sql, params } = toSql(users)
 `toSql` is part of the public API on purpose — reading the SQL a query
 compiles to is one of the most useful ways to learn what the operators
 do.
+
+## How the code is organised
+
+Mortise follows the functional core, imperative shell pattern. The
+two pure layers are where the algebra lives; the imperative layers
+exist only because we eventually have to talk to a database.
+
+- **`src/core/`** — the pure algebraic core. `relation.ts` defines
+  the `Relation` ADT (one variant per operator); `expression.ts`
+  defines the `Expression` ADT for predicates. `operators.ts` and
+  `builders.ts` are the user-facing factories that build nodes of
+  those types. `column-proxy.ts` is the proxy passed to predicate
+  lambdas.
+- **`src/sql/`** — the pure tree-to-SQL emitter. Walks a `Relation`
+  tree bottom-up and produces a SQL string plus a parameter array.
+  No database, no I/O.
+- **`src/runtime/`** — the imperative shell. `execute.ts` is the
+  only file in the library that touches a Postgres client.
+- **`src/codegen/`** — the dev-time CLI (`mortise-introspect`) that
+  reads a live schema and emits typed `table(...)` declarations.
+
+A trace through `restrict(users, (row) => equals(row.country, "AU"))`:
+
+1. `users` is a `TableRelation` node, built by `table(...)`.
+2. `restrict(users, ...)` builds a `RestrictRelation` whose
+   `predicate` field is an `Expression` tree (a `Call` node wrapping
+   a `ColumnRef` and a `Literal`).
+3. `toSql(...)` walks the tree. `emitTable` returns
+   `SELECT ... FROM "users" AS "a1"`; `emitRestrict` wraps that in
+   `SELECT * FROM (...) AS "a2" WHERE ...` and emits the predicate
+   against the alias map.
+4. `execute(...)` calls `toSql`, then `client.query(sql, params)`,
+   then casts the rows back to the declared row type.
 
 ## Operators
 
@@ -118,7 +152,7 @@ any collide, rename one side first.
 import { product } from "mortise"
 
 const usersAndRoles = product(users, roles)
-// 4 users × 3 roles = 12 rows
+// 5 users × 3 roles = 15 rows
 ```
 
 ### join
@@ -157,6 +191,122 @@ import { difference } from "mortise"
 const adultsButNotAussies = difference(adults, aussies)
 ```
 
+### divide
+
+For each combination of result columns in the dividend, returns it
+only when every row of the divisor appears paired with it. The
+divisor's columns must be a strict subset of the dividend's; the
+result has the dividend's columns minus the divisor's.
+
+```ts
+import { divide } from "mortise"
+
+interface EnrollmentsRow {
+  student_id: number
+  course: string
+}
+interface RequiredCoursesRow {
+  course: string
+}
+const enrollments = table<EnrollmentsRow>("enrollments", [
+  "student_id",
+  "course",
+])
+const requiredCourses = table<RequiredCoursesRow>("required_courses", [
+  "course",
+])
+
+const studentsTakingAllRequired = divide(enrollments, requiredCourses)
+// "for each student, are they enrolled in every required course?"
+```
+
+Division has no native SQL counterpart — it's the operator where
+relational algebra most visibly exceeds SQL's idiomatic vocabulary.
+See `docs/notes-division.md` for the full story.
+
+## Predicates
+
+The expression builders that go inside `restrict` and `join`.
+Builders accept either an `Expression` (a column reference, or
+another builder's output) or a raw JS value (auto-wrapped as a
+`Literal`). Raw `null` and `undefined` are blocked at the type
+level; pass `literal<T | null>(null)` if a NULL operand is genuinely
+needed.
+
+In the snippets below, `row` is the column proxy passed by
+`restrict` to its predicate lambda — each property is a
+`ColumnRef`.
+
+### Comparison
+
+```ts
+import { equals, greaterThan } from "mortise"
+
+equals(row.country, "AU")
+greaterThan(row.age, 18)
+```
+
+`equals` and `greaterThan` use SQL's `=` and `>`, which return NULL
+when either operand is NULL (three-valued logic).
+
+### Boolean combinators
+
+```ts
+import { and, not, or } from "mortise"
+
+and(greaterThan(row.age, 18), equals(row.country, "AU"))
+or(equals(row.country, "AU"), equals(row.country, "US"))
+not(equals(row.country, "AU"))
+```
+
+`and` and `or` are variadic. All three follow SQL's three-valued
+logic — `not(NULL)` is NULL, not TRUE, which is a frequent source
+of surprise.
+
+### NULL-aware
+
+These return TRUE or FALSE (never NULL), so they're the right tool
+when a NULL operand mustn't make a predicate vanish.
+
+```ts
+import { isDistinctFrom, isNotDistinctFrom, isNotNull, isNull } from "mortise"
+
+isNull(row.country)
+isNotNull(row.country)
+
+// 2-valued-logic inequality. NULL counts as a value equal to itself,
+// so `isDistinctFrom(NULL, NULL)` is FALSE and `isDistinctFrom(NULL,
+// 1)` is TRUE. Use this for change detection and any predicate
+// where NULL on one side shouldn't silently hide rows.
+isDistinctFrom(row.country, "AU")
+
+// 2-valued-logic equality. The complement of isDistinctFrom; aligns
+// with the notion of equality SQL's set operations use (UNION,
+// EXCEPT, DISTINCT all treat NULL = NULL as TRUE).
+isNotDistinctFrom(row.country, literal<string | null>(null))
+```
+
+`isNull` and `isNotNull` only accept nullable expressions —
+calling them on a `NOT NULL` column is rejected at compile time
+as dead code.
+
+The interaction between `equals`, `not`, and NULL is the most
+common surprise in this corner of the library. See
+`docs/notes-null-and-three-valued-logic.md` for the cliff in
+detail.
+
+### `literal`
+
+Wrap a raw value in an `Expression` explicitly. Mostly only needed
+when a builder's type-block rejects the raw form — passing a NULL
+literal, for example.
+
+```ts
+import { literal } from "mortise"
+
+literal<string | null>(null)
+```
+
 ## Composing with pipe
 
 For longer chains, `pipe` reads top-to-bottom. Each step is a
@@ -186,7 +336,7 @@ Opt into bag semantics — SQL's natural behaviour — by passing
 const rows = await execute(project(users, "country"), client, {
   semantics: "bag",
 })
-// 4 rows: AU, US, AU, NULL — duplicates kept
+// 5 rows: AU, US, AU, NULL, NULL — duplicates kept
 ```
 
 The flag affects three operators:
