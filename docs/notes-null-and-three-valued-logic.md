@@ -47,9 +47,9 @@ using which.
 
 We picked the pragmatic option. The expression types do not encode
 3VL; predicates always have type `Expression<boolean>` regardless of
-whether their operands are nullable. We catch the single most common
-NULL bug at the type level and leave the rest of the cliff visible to
-the user.
+whether their operands are nullable. We catch a couple of common NULL
+bugs at the type level and leave the rest of the cliff visible to the
+user.
 
 Why not encode 3VL in types? Three reasons:
 
