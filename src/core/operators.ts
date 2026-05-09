@@ -93,7 +93,7 @@ export function rename<
   >
   const renamedColumns = source.columns.map((column) =>
     column === fromKey ? toKey : column,
-  ) as ReadonlyArray<keyof RenamedRow & string>
+  ) as unknown as ReadonlyArray<keyof RenamedRow & string>
   const node: RenameRelation<RenamedRow> = {
     kind: "Rename",
     source,

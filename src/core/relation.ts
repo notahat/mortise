@@ -10,27 +10,26 @@
 
 import type { Expression } from "./expression.js"
 
-// The constraint placed on row-shape generics throughout the API.
-// We use `object` rather than the stricter `Record<string, unknown>`
-// so user-declared `interface` row types (which lack an implicit
-// string index signature) are accepted alongside `type` aliases.
-// Conceptually a row is any object shape; concrete row types are
-// supplied by the caller (or, later, by codegen).
-export type Row = object
-
-// The default for row-shape generics on Relation and friends. Using
-// `any` in the value position is intentional: it makes
-// `keyof AnyRow & string` resolve to `string` (rather than `never`,
-// as it would for the bare `object`), so a `Relation<SpecificRow>`
-// remains assignable to the unparameterised `Relation` for internal
-// traversals like the SQL emitter's alias map.
-type AnyRow = Record<string, any>
+// The constraint placed on row-shape generics throughout the API,
+// and the default when callers use the unparameterised `Relation`.
+// Two demands meet here:
+//   1. User-declared `interface` row types must satisfy the bound.
+//      Plain `Record<string, unknown>` would reject them (interfaces
+//      lack an implicit string index signature); the `any` value
+//      type makes the constraint structurally loose enough to admit
+//      them alongside `type` aliases.
+//   2. `keyof Row & string` must resolve to `string` (not `never`),
+//      so the unparameterised `Relation` keeps a useful columns
+//      type for internal traversals like the SQL emitter's alias
+//      map. `Record<string, any>` gives that; bare `object` would
+//      not.
+export type Row = Record<string, any>
 
 // A Table relation refers to a base table by name. The columns array
 // is carried at runtime so the emitter can produce explicit column
 // lists rather than `SELECT *`, which keeps the wire result aligned
 // with the row type the user declared.
-export interface TableRelation<RowType extends Row = AnyRow> {
+export interface TableRelation<RowType extends Row = Row> {
   readonly kind: "Table"
   readonly name: string
   readonly columns: ReadonlyArray<keyof RowType & string>
@@ -40,7 +39,7 @@ export interface TableRelation<RowType extends Row = AnyRow> {
 // boolean predicate. The published column set is unchanged from the
 // source, so we carry the same column list — it lets the SQL emitter
 // and the column proxy work uniformly over any Relation node.
-export interface RestrictRelation<RowType extends Row = AnyRow> {
+export interface RestrictRelation<RowType extends Row = Row> {
   readonly kind: "Restrict"
   readonly source: Relation<RowType>
   readonly predicate: Expression<boolean>
@@ -51,7 +50,7 @@ export interface RestrictRelation<RowType extends Row = AnyRow> {
 // columns. The source's row type is wider than this relation's, so
 // we store source as the unparameterised Relation rather than
 // pinning it to RowType.
-export interface ProjectRelation<RowType extends Row = AnyRow> {
+export interface ProjectRelation<RowType extends Row = Row> {
   readonly kind: "Project"
   readonly source: Relation
   readonly columns: ReadonlyArray<keyof RowType & string>
@@ -61,7 +60,7 @@ export interface ProjectRelation<RowType extends Row = AnyRow> {
 // one column name with another. `fromKey` and `toKey` carry the
 // rename at runtime so the emitter can produce `... AS new_name`;
 // `columns` is the post-rename list.
-export interface RenameRelation<RowType extends Row = AnyRow> {
+export interface RenameRelation<RowType extends Row = Row> {
   readonly kind: "Rename"
   readonly source: Relation
   readonly fromKey: string
@@ -74,7 +73,7 @@ export interface RenameRelation<RowType extends Row = AnyRow> {
 // row type is `LeftRow & RightRow`; the runtime representation
 // stores the children as opaque Relations because their row types
 // are wider than (or distinct from) this relation's.
-export interface ProductRelation<RowType extends Row = AnyRow> {
+export interface ProductRelation<RowType extends Row = Row> {
   readonly kind: "Product"
   readonly left: Relation
   readonly right: Relation
@@ -86,7 +85,7 @@ export interface ProductRelation<RowType extends Row = AnyRow> {
 // that as a runtime precondition; the type system also pins both
 // sides to the same RowType. The published column order follows
 // `left`; the emitter canonicalises `right` to match.
-export interface UnionRelation<RowType extends Row = AnyRow> {
+export interface UnionRelation<RowType extends Row = Row> {
   readonly kind: "Union"
   readonly left: Relation<RowType>
   readonly right: Relation<RowType>
@@ -96,7 +95,7 @@ export interface UnionRelation<RowType extends Row = AnyRow> {
 // A Difference relation contains the rows of `left` that are not
 // in `right`. Same shape preconditions as Union: both sides have
 // the same attribute set, runtime-enforced.
-export interface DifferenceRelation<RowType extends Row = AnyRow> {
+export interface DifferenceRelation<RowType extends Row = Row> {
   readonly kind: "Difference"
   readonly left: Relation<RowType>
   readonly right: Relation<RowType>
@@ -109,7 +108,7 @@ export interface DifferenceRelation<RowType extends Row = AnyRow> {
 // divisor's. We hold both children at the unparameterised Relation
 // type because their row types are wider than this relation's; the
 // emitter walks the column lists at emit time.
-export interface DivideRelation<RowType extends Row = AnyRow> {
+export interface DivideRelation<RowType extends Row = Row> {
   readonly kind: "Divide"
   readonly dividend: Relation
   readonly divisor: Relation
@@ -117,7 +116,7 @@ export interface DivideRelation<RowType extends Row = AnyRow> {
   readonly matchColumns: ReadonlyArray<string>
 }
 
-export type Relation<RowType extends Row = AnyRow> =
+export type Relation<RowType extends Row = Row> =
   | TableRelation<RowType>
   | RestrictRelation<RowType>
   | ProjectRelation<RowType>
