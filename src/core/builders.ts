@@ -12,7 +12,17 @@ import type { Expression } from "./expression.js"
 // Either an existing Expression or a raw JS value to be lifted into
 // a Literal. The builders accept both spellings so `greaterThan(row.age,
 // 18)` reads naturally.
-export type Operand<ValueType> = Expression<ValueType> | ValueType
+//
+// The raw-value spelling rejects `null` and `undefined` via
+// `NonNullable`. Writing `equals(col, null)` is almost always a bug —
+// it emits `col = NULL`, which under SQL's three-valued logic is
+// always NULL (never TRUE), so no rows ever match. The user nearly
+// always meant `isNull(col)`, and the type system pushes them there.
+// Nullable Expression operands (e.g. a column reference to a NULLable
+// column) remain allowed; only the raw-value spelling is restricted.
+export type Operand<ValueType> =
+  | Expression<ValueType>
+  | NonNullable<ValueType>
 
 // Wrap a JS value in a Literal expression node. Existing Expression
 // values are returned unchanged.
