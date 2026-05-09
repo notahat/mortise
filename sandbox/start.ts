@@ -3,7 +3,10 @@
 //
 // On every start, drops and recreates the dedicated sandbox database
 // and applies the fixture (DDL + rich seed) so each session begins
-// from a known state. The REPL itself is wired up in a later commit.
+// from a known state. Then opens a long-lived pg Client, populates a
+// Node REPL with the mortise primitives, the four pre-built table
+// relations, the raw client, and a `run(relation)` wrapper that hides
+// the client-passing ceremony.
 //
 // Connection uses the standard libpq environment variables (PGUSER,
 // PGHOST, PGPORT, PGPASSWORD), same as the test suite. The admin
@@ -12,9 +15,19 @@
 
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import * as repl from "node:repl"
 import { fileURLToPath } from "node:url"
 
 import { Client } from "pg"
+
+import * as mortise from "../src/index.js"
+import type { Relation, Row } from "../src/index.js"
+import {
+  enrollments,
+  requiredCourses,
+  roles,
+  users,
+} from "./schema.js"
 
 const SANDBOX_DATABASE_NAME = "mortise_sandbox"
 
@@ -24,7 +37,35 @@ const fixturePath = join(here, "fixture.sql")
 await resetSandboxDatabase()
 await applyFixture()
 
-console.log("sandbox starting")
+const client = new Client({ database: SANDBOX_DATABASE_NAME })
+await client.connect()
+
+// Wrapper that hides the client-passing ceremony. `run(relation)` is
+// the one-line equivalent of `execute(relation, client)`.
+function run<RowType extends Row>(
+  relation: Relation<RowType>,
+): Promise<RowType[]> {
+  return mortise.execute(relation, client)
+}
+
+console.log(`mortise sandbox connected to ${SANDBOX_DATABASE_NAME}`)
+console.log("tables: users, roles, enrollments, requiredCourses")
+console.log("try: await run(users)")
+
+const replServer = repl.start({ prompt: "mortise> " })
+
+Object.assign(replServer.context, mortise, {
+  client,
+  enrollments,
+  requiredCourses,
+  roles,
+  run,
+  users,
+})
+
+replServer.on("exit", () => {
+  void client.end()
+})
 
 // Drop and recreate the sandbox database. Idempotent: safe to run
 // from a clean machine, a partially-set-up state, or a previously-run
