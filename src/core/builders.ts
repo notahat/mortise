@@ -100,3 +100,24 @@ export function or(
 export function not(operand: Expression<boolean>): Expression<boolean> {
   return { kind: "Call", operator: "not", operands: [operand] }
 }
+
+// Tests whether a nullable expression is NULL. The argument type
+// requires `null` to be part of the expression's value type — calling
+// `isNull` on a NOT NULL column is dead code (the answer is always
+// false) and gets rejected at compile time. The tuple wrapping
+// `[null] extends [ValueType]` blocks distributive conditional
+// behaviour so the check is "is null assignable to the whole union"
+// rather than per-member.
+export function isNull<ValueType>(
+  expression: [null] extends [ValueType] ? Expression<ValueType> : never,
+): Expression<boolean> {
+  return { kind: "Call", operator: "isNull", operands: [expression] }
+}
+
+// Tests whether a nullable expression is non-NULL. Same strict typing
+// as `isNull` — only nullable expressions are accepted.
+export function isNotNull<ValueType>(
+  expression: [null] extends [ValueType] ? Expression<ValueType> : never,
+): Expression<boolean> {
+  return { kind: "Call", operator: "isNotNull", operands: [expression] }
+}

@@ -379,6 +379,10 @@ function emitCall(
       return `(${operands.join(" OR ")})`
     case "not":
       return `(NOT ${operands[0]})`
+    case "isNull":
+      return `(${operands[0]} IS NULL)`
+    case "isNotNull":
+      return `(${operands[0]} IS NOT NULL)`
     default:
       throw new Error(`unknown call operator: "${expression.operator}"`)
   }

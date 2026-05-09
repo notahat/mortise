@@ -5,7 +5,15 @@
 
 import { describe, expect, it } from "vitest"
 
-import { equals, not, or, restrict, toSql } from "../../../src/index.js"
+import {
+  equals,
+  isNotNull,
+  isNull,
+  not,
+  or,
+  restrict,
+  toSql,
+} from "../../../src/index.js"
 import { users } from "../../helpers/schema.js"
 import { usersChildSql } from "../../helpers/expected-sql.js"
 
@@ -36,5 +44,32 @@ describe("toSql for or", () => {
         'WHERE (("a2"."country" = $1) OR ("a2"."country" = $2))',
     )
     expect(result.params).toEqual(["AU", "US"])
+  })
+})
+
+describe("toSql for isNull", () => {
+  it("emits IS NULL with no parameter", () => {
+    const filtered = restrict(users, (row) => isNull(row.country))
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" WHERE ("a2"."country" IS NULL)`,
+    )
+    expect(result.params).toEqual([])
+  })
+})
+
+describe("toSql for isNotNull", () => {
+  it("emits IS NOT NULL with no parameter", () => {
+    const filtered = restrict(users, (row) => isNotNull(row.country))
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" ` +
+        `WHERE ("a2"."country" IS NOT NULL)`,
+    )
+    expect(result.params).toEqual([])
   })
 })
