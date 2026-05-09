@@ -10,6 +10,38 @@ union, difference, product), plus join as derived, plus division. The
 library defaults to set semantics, matching the algebra; bag semantics
 is opt-in.
 
+## The sandbox console
+
+The fastest way to play with mortise is the bundled REPL. Clone the
+repo, then:
+
+```
+$ npm install
+$ npm run sandbox
+mortise sandbox connected to mortise_sandbox
+tables: users, roles, enrollments, requiredCourses
+try: await run(users)
+mortise> await run(restrict(users, (row) => greaterThan(row.age, 30)))
+[ … 23 rows … ]
+mortise> await run(join(users, roles, (user, role) => equals(user.id, role.user_id)))
+[ … ]
+```
+
+In scope at the prompt: every value exported from the mortise barrel
+(operators, builders, `execute`, `toSql`, `pipe`); the four pre-built
+table relations (`users`, `roles`, `enrollments`, `requiredCourses`)
+matching the sandbox schema; a `run(relation)` wrapper that calls
+`execute(relation, client)` so you don't have to thread a client
+through every call; and the raw `client` itself for escape-hatch
+`client.query(...)` SQL.
+
+The sandbox uses its own database (`mortise_sandbox`), separate from
+both your own databases and the test suite's `mortise_test`. It is
+dropped and recreated from `sandbox/fixture.sql` on every start, so a
+session always begins from a known seed. Connection follows the
+standard libpq environment variables, the same ones the test suite
+uses.
+
 ## Setup
 
 Declare a relation with `table`, supplying the row type and the column
@@ -53,39 +85,6 @@ const { sql, params } = toSql(users)
 `toSql` is part of the public API on purpose — reading the SQL a query
 compiles to is one of the most useful ways to learn what the operators
 do.
-
-## How the code is organised
-
-Mortise follows the functional core, imperative shell pattern. The
-two pure layers are where the algebra lives; the imperative layers
-exist only because we eventually have to talk to a database.
-
-- **`src/core/`** — the pure algebraic core. `relation.ts` defines
-  the `Relation` ADT (one variant per operator); `expression.ts`
-  defines the `Expression` ADT for predicates. `operators.ts` and
-  `builders.ts` are the user-facing factories that build nodes of
-  those types. `column-proxy.ts` is the proxy passed to predicate
-  lambdas.
-- **`src/sql/`** — the pure tree-to-SQL emitter. Walks a `Relation`
-  tree bottom-up and produces a SQL string plus a parameter array.
-  No database, no I/O.
-- **`src/runtime/`** — the imperative shell. `execute.ts` is the
-  only file in the library that touches a Postgres client.
-- **`src/codegen/`** — the dev-time CLI (`mortise-introspect`) that
-  reads a live schema and emits typed `table(...)` declarations.
-
-A trace through `restrict(users, (row) => equals(row.country, "AU"))`:
-
-1. `users` is a `TableRelation` node, built by `table(...)`.
-2. `restrict(users, ...)` builds a `RestrictRelation` whose
-   `predicate` field is an `Expression` tree (a `Call` node wrapping
-   a `ColumnRef` and a `Literal`).
-3. `toSql(...)` walks the tree. `emitTable` returns
-   `SELECT ... FROM "users" AS "a1"`; `emitRestrict` wraps that in
-   `SELECT * FROM (...) AS "a2" WHERE ...` and emits the predicate
-   against the alias map.
-4. `execute(...)` calls `toSql`, then `client.query(sql, params)`,
-   then casts the rows back to the declared row type.
 
 ## Operators
 
@@ -344,3 +343,36 @@ The flag affects three operators:
 - `project` drops the `SELECT DISTINCT`, so duplicates pass through.
 - `union` emits `UNION ALL` instead of `UNION`.
 - `difference` emits `EXCEPT ALL` instead of `EXCEPT`.
+
+## How the code is organised
+
+Mortise follows the functional core, imperative shell pattern. The
+two pure layers are where the algebra lives; the imperative layers
+exist only because we eventually have to talk to a database.
+
+- **`src/core/`** — the pure algebraic core. `relation.ts` defines
+  the `Relation` ADT (one variant per operator); `expression.ts`
+  defines the `Expression` ADT for predicates. `operators.ts` and
+  `builders.ts` are the user-facing factories that build nodes of
+  those types. `column-proxy.ts` is the proxy passed to predicate
+  lambdas.
+- **`src/sql/`** — the pure tree-to-SQL emitter. Walks a `Relation`
+  tree bottom-up and produces a SQL string plus a parameter array.
+  No database, no I/O.
+- **`src/runtime/`** — the imperative shell. `execute.ts` is the
+  only file in the library that touches a Postgres client.
+- **`src/codegen/`** — the dev-time CLI (`mortise-introspect`) that
+  reads a live schema and emits typed `table(...)` declarations.
+
+A trace through `restrict(users, (row) => equals(row.country, "AU"))`:
+
+1. `users` is a `TableRelation` node, built by `table(...)`.
+2. `restrict(users, ...)` builds a `RestrictRelation` whose
+   `predicate` field is an `Expression` tree (a `Call` node wrapping
+   a `ColumnRef` and a `Literal`).
+3. `toSql(...)` walks the tree. `emitTable` returns
+   `SELECT ... FROM "users" AS "a1"`; `emitRestrict` wraps that in
+   `SELECT * FROM (...) AS "a2" WHERE ...` and emits the predicate
+   against the alias map.
+4. `execute(...)` calls `toSql`, then `client.query(sql, params)`,
+   then casts the rows back to the declared row type.
