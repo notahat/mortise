@@ -1,4 +1,4 @@
-// Public API barrel for rhubarb.
+// Public API barrel for mortise.
 
 export type { Call, ColumnRef, Expression, Literal } from "./core/expression.js"
 export type {

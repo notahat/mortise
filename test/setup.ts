@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url"
 
 import { Client } from "pg"
 
-const TEST_DB_NAME = "rhubarb_test"
+const TEST_DB_NAME = "mortise_test"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const schemaPath = join(here, "fixtures", "schema.sql")

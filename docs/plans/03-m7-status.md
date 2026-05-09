@@ -81,7 +81,7 @@ While reviewing M7, we identified three places where the type system
   types here. Skipping doesn't accumulate technical debt.
 
 The honest tradeoff being declined: a user trying to build a
-production-grade query layer on rhubarb would have to learn these
+production-grade query layer on mortise would have to learn these
 footguns the hard way. Acceptable cost for the audience. If the
 project ever pivots toward "use this seriously," these become
 reasonable items to revisit — and the code comment on `product`

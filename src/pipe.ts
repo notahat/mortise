@@ -8,7 +8,7 @@
 // technique stops earning its keep, and you should factor the chain
 // into named intermediate values.
 //
-// Within rhubarb, the intended use is to compose RA operators where
+// Within mortise, the intended use is to compose RA operators where
 // each step is a `Relation` lambda:
 //
 //     pipe(

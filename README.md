@@ -1,4 +1,4 @@
-# rhubarb
+# mortise
 
 A TypeScript library for writing Postgres queries as relational-algebra
 expressions and getting typed rows back.
@@ -15,7 +15,7 @@ Declare a relation with `table`, supplying the row type and the column
 list:
 
 ```ts
-import { table } from "rhubarb"
+import { table } from "mortise"
 
 interface UsersRow {
   id: number
@@ -32,7 +32,7 @@ or `Pool` to `execute`:
 
 ```ts
 import { Client } from "pg"
-import { execute } from "rhubarb"
+import { execute } from "mortise"
 
 const client = new Client({ database: "my_database" })
 await client.connect()
@@ -44,7 +44,7 @@ const rows = await execute(users, client)
 To inspect the emitted SQL without running it, use `toSql`:
 
 ```ts
-import { toSql } from "rhubarb"
+import { toSql } from "mortise"
 
 const { sql, params } = toSql(users)
 ```
@@ -75,7 +75,7 @@ expression builders (`equals`, `greaterThan`, `and`, `literal`) to
 build a boolean expression.
 
 ```ts
-import { equals, greaterThan, restrict } from "rhubarb"
+import { equals, greaterThan, restrict } from "mortise"
 
 const adults = restrict(users, (row) => greaterThan(row.age, 18))
 const aussies = restrict(users, (row) => equals(row.country, "AU"))
@@ -87,7 +87,7 @@ Narrow a relation to a chosen subset of columns. The result row type is
 narrowed accordingly.
 
 ```ts
-import { project } from "rhubarb"
+import { project } from "mortise"
 
 const idsAndNames = project(users, "id", "name")
 // Relation<{ id: number; name: string }>
@@ -102,7 +102,7 @@ Rename a single column. The result row type substitutes the new key for
 the old.
 
 ```ts
-import { rename } from "rhubarb"
+import { rename } from "mortise"
 
 const renamed = rename(users, "country", "nation")
 // Relation<{ id: number; name: string; age: number; nation: string | null }>
@@ -115,7 +115,7 @@ every row of `right`. The two sides must have disjoint column names; if
 any collide, rename one side first.
 
 ```ts
-import { product } from "rhubarb"
+import { product } from "mortise"
 
 const usersAndRoles = product(users, roles)
 // 4 users × 3 roles = 12 rows
@@ -127,7 +127,7 @@ Restrict over a product. The predicate receives one column proxy per
 side, named by the user.
 
 ```ts
-import { equals, join } from "rhubarb"
+import { equals, join } from "mortise"
 
 const usersWithRoles = join(users, roles, (user, role) =>
   equals(user.id, role.user_id),
@@ -141,7 +141,7 @@ semantics (the default) duplicates are removed; under bag semantics
 they are kept.
 
 ```ts
-import { union } from "rhubarb"
+import { union } from "mortise"
 
 const adultsOrAussies = union(adults, aussies)
 ```
@@ -152,7 +152,7 @@ Rows in `left` that are not in `right`. Both sides must have the same
 row type.
 
 ```ts
-import { difference } from "rhubarb"
+import { difference } from "mortise"
 
 const adultsButNotAussies = difference(adults, aussies)
 ```
@@ -165,7 +165,7 @@ to the equivalent nested expression — pipe is purely an ergonomic
 layer.
 
 ```ts
-import { equals, greaterThan, pipe, project, restrict } from "rhubarb"
+import { equals, greaterThan, pipe, project, restrict } from "mortise"
 
 const aussieAdultIdsAndNames = pipe(
   users,

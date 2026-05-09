@@ -4,10 +4,10 @@
 
 Classical relational algebra assumes total functions and 2-valued
 logic. SQL has NULL and 3-valued logic. M8 is the first milestone
-where rhubarb meets SQL on that divergence and has to make decisions
+where mortise meets SQL on that divergence and has to make decisions
 about it.
 
-The goal is **not** to make rhubarb a NULL-safe query builder. The
+The goal is **not** to make mortise a NULL-safe query builder. The
 goal is to **name the cliff** — surface SQL's behaviour explicitly,
 add the operators needed to talk about NULL coherently, and document
 where SQL and RA disagree on the meaning of equality. See

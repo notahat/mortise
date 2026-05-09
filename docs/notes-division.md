@@ -1,7 +1,7 @@
 # Notes — Division (the cliff)
 
 What relational division is, why it's hard to translate to SQL, and
-the choices rhubarb makes when implementing it.
+the choices mortise makes when implementing it.
 
 ## The cliff in two minutes
 
@@ -85,7 +85,7 @@ HAVING COUNT(DISTINCT course) = (SELECT COUNT(*) FROM Required)
 ```
 
 Reads as: *"students whose count of required-courses-they-take
-equals the total required count."* Uses aggregation, which rhubarb
+equals the total required count."* Uses aggregation, which mortise
 doesn't have.
 
 ### 3. Set difference (NOT EXISTS over EXCEPT)
@@ -102,7 +102,7 @@ WHERE NOT EXISTS (
 Reads as: *"students for whom (required courses) − (their
 enrollments) is empty."*
 
-This is the form rhubarb emits. Two reasons:
+This is the form mortise emits. Two reasons:
 
 1. **It's the most readable of the three.** The intuition maps
    directly: "everything required, minus this student's stuff,
@@ -113,7 +113,7 @@ This is the form rhubarb emits. Two reasons:
 
 The hardcoded SQL is still an island — division is the only operator
 that emits a NOT EXISTS or a correlated reference — but the *shape*
-of the SQL is consistent with how rhubarb already thinks about set
+of the SQL is consistent with how mortise already thinks about set
 operations.
 
 ## Edge cases
@@ -149,7 +149,7 @@ on the two notions of equality.
 If divisor's columns equal dividend's columns (so the result has zero
 attributes), the result is a "0-column relation" — either with 0 rows
 (if not all rows match) or 1 empty row (if all do). This doesn't fit
-our type system or any reasonable use case, so rhubarb rejects it at
+our type system or any reasonable use case, so mortise rejects it at
 construction time.
 
 If you ever genuinely want this, you almost certainly want a
@@ -160,7 +160,7 @@ A-projection," which is a boolean query, not a relation.
 
 Division is fundamentally a set operation. The classical RA
 definition uses set semantics; "bag division" isn't a standard
-notion. Rhubarb always emits `DISTINCT` in the outer SELECT,
+notion. Mortise always emits `DISTINCT` in the outer SELECT,
 regardless of the global `semantics` flag. Trying to invent bag
 division would invent semantics that don't exist in any textbook.
 
@@ -185,7 +185,7 @@ existential vocabulary, and it's the one that requires the SQL
 emitter to do something genuinely creative — emit the dividend
 twice, build a correlated reference by hand, wire up a subquery.
 
-Rhubarb's whole purpose is to walk up to RA's cliffs and look at
+Mortise's whole purpose is to walk up to RA's cliffs and look at
 them. Division is the highest cliff in the classical algebra. Having
 it as a working operator (not just a doc) makes the cliff something
 the user can stand on the edge of: "look, this operator that takes
@@ -194,7 +194,7 @@ asymmetry between RA and SQL."
 
 ## Open paths from here
 
-Once division ships, every other "missing" feature in rhubarb is
+Once division ships, every other "missing" feature in mortise is
 either:
 
 1. **An additive extension we know how to do** — aggregation, outer

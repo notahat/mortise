@@ -1,4 +1,4 @@
-// A pg Client connected to the rhubarb_test database, scoped to the
+// A pg Client connected to the mortise_test database, scoped to the
 // calling test file. Call `useTestClient()` once at the top level
 // of a test module; it registers `beforeAll`/`afterAll` hooks that
 // connect once before the file's tests run and disconnect once
@@ -10,7 +10,7 @@ import { afterAll, beforeAll } from "vitest"
 export function useTestClient(): { current: () => Client } {
   let client: Client | undefined
   beforeAll(async () => {
-    client = new Client({ database: "rhubarb_test" })
+    client = new Client({ database: "mortise_test" })
     await client.connect()
   })
   afterAll(async () => {

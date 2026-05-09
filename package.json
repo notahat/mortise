@@ -1,12 +1,12 @@
 {
-  "name": "rhubarb",
+  "name": "mortise",
   "version": "0.1.0",
   "description": "Relational algebra over Postgres in TypeScript.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "rhubarb-introspect": "./dist/codegen/cli.js"
+    "mortise-introspect": "./dist/codegen/cli.js"
   },
   "files": [
     "dist"

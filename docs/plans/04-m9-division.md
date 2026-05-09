@@ -108,7 +108,7 @@ The plan you're reading, plus `docs/notes-division.md` covering:
 - What division is, with the students/courses worked example.
 - Formal definition and intuition (inverse of cartesian product).
 - The three SQL expansion forms with examples.
-- Why set-difference for rhubarb.
+- Why set-difference for mortise.
 - Edge cases (empty divisor, NULLs, zero-result case).
 - Why bag mode is ignored.
 - Why this is *the* cliff in the original project plan.

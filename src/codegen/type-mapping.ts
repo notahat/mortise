@@ -3,7 +3,7 @@
 // strings the codegen emits. Anything not in the dictionary falls
 // through to `unknown`, so users can lean on the generated types for
 // the common cases and reach for the underlying SQL when they hit a
-// type rhubarb doesn't model yet.
+// type mortise doesn't model yet.
 //
 // Choices worth noting:
 //

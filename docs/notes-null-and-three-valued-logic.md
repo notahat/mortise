@@ -1,6 +1,6 @@
 # Notes — NULL and three-valued logic
 
-How rhubarb handles NULL, why some queries surprise people, and what
+How mortise handles NULL, why some queries surprise people, and what
 the operators mean.
 
 ## The cliff in two minutes
@@ -43,7 +43,7 @@ That last point is the deepest cliff. SQL gives you two notions of
 equality that disagree on NULL, and it doesn't tell you when you're
 using which.
 
-## rhubarb's stance
+## mortise's stance
 
 We picked the pragmatic option. The expression types do not encode
 3VL; predicates always have type `Expression<boolean>` regardless of
@@ -179,7 +179,7 @@ NULL was deduplicated against another NULL) but fail a subsequent
 against NULL). The two operators disagree on what counts as
 "the same."
 
-In rhubarb, the user's choice is between `equals` (3VL) and
+In mortise, the user's choice is between `equals` (3VL) and
 `isNotDistinctFrom` (2VL). For set operations, there's no choice —
 SQL only offers one notion of equality there.
 

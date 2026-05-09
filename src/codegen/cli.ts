@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// CLI entry point for `rhubarb-introspect`. Reads a Postgres schema
+// CLI entry point for `mortise-introspect`. Reads a Postgres schema
 // via `information_schema.columns` and writes a TS file with one
 // `Row` interface and one `table(...)` constant per table.
 //
 // Usage:
 //
-//     rhubarb-introspect --out src/db/tables.ts [--url <connstr>] [--schema <name>]
+//     mortise-introspect --out src/db/tables.ts [--url <connstr>] [--schema <name>]
 //
 // `--url` is optional; when omitted, the standard pg environment
 // variables (PGHOST, PGUSER, PGPASSWORD, PGDATABASE, PGPORT) drive
