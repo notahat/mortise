@@ -19,13 +19,14 @@ describe("execute union", () => {
 
     const rows = await execute(union(adults, aussies), testClient.current())
 
-    // adults  = Alice, Carol, Dan
+    // adults  = Alice, Carol, Dan, Eve
     // aussies = Alice, Carol
-    // UNION (set semantics) deduplicates: 3 rows.
+    // UNION (set semantics) deduplicates: 4 rows.
     expect(rows.map((row) => row.name).sort()).toEqual([
       "Alice",
       "Carol",
       "Dan",
+      "Eve",
     ])
   })
 
@@ -37,8 +38,8 @@ describe("execute union", () => {
       semantics: "bag",
     })
 
-    // UNION ALL keeps duplicates: 5 rows total, Alice and Carol appear twice.
-    expect(rows).toHaveLength(5)
+    // UNION ALL keeps duplicates: 6 rows total, Alice and Carol appear twice.
+    expect(rows).toHaveLength(6)
     expect(rows.filter((row) => row.name === "Alice").length).toBe(2)
   })
 })

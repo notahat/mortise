@@ -38,6 +38,6 @@ describe("execute project", () => {
       semantics: "bag",
     })
 
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
   })
 })

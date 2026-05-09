@@ -16,6 +16,7 @@ describe("execute restrict", () => {
       "Alice",
       "Carol",
       "Dan",
+      "Eve",
     ])
   })
 

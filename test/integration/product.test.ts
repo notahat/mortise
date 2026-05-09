@@ -12,8 +12,8 @@ describe("execute product", () => {
 
     const rows = await execute(usersAndRoles, testClient.current())
 
-    // 4 users * 3 roles = 12 rows.
-    expect(rows).toHaveLength(12)
+    // 5 users * 3 roles = 15 rows.
+    expect(rows).toHaveLength(15)
     // Each combined row carries columns from both sides.
     const sample = rows[0]
     expect(sample).toHaveProperty("id")

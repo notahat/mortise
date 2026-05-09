@@ -10,7 +10,7 @@ describe("execute against a base table", () => {
   it("returns every seeded row with the declared row shape", async () => {
     const rows = await execute(users, testClient.current())
 
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
 
     const alice = rows.find((row) => row.name === "Alice")
     expect(alice).toEqual({ id: 1, name: "Alice", age: 30, country: "AU" })

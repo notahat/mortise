@@ -22,10 +22,9 @@ describe("execute difference", () => {
       testClient.current(),
     )
 
-    // adults  = Alice, Carol, Dan
+    // adults  = Alice, Carol, Dan, Eve
     // aussies = Alice, Carol
-    // adults - aussies = Dan
-    expect(rows).toHaveLength(1)
-    expect(rows[0]?.name).toBe("Dan")
+    // adults - aussies = Dan, Eve
+    expect(rows.map((row) => row.name).sort()).toEqual(["Dan", "Eve"])
   })
 })
