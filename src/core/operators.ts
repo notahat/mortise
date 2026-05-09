@@ -8,6 +8,7 @@
 import type { Expression } from "./expression.js"
 import type {
   DifferenceRelation,
+  DivideRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
@@ -198,6 +199,56 @@ export function difference<RowType extends Row>(
     left,
     right,
     columns: left.columns,
+  }
+  return node
+}
+
+// Divide a dividend relation by a divisor. Answers the question
+// "find each X such that for every Y in the divisor, (X, Y) appears
+// in the dividend." The divisor's columns must be a strict subset
+// of the dividend's; the result has the dividend's columns minus
+// the divisor's.
+//
+// Division is the operator where RA's expressiveness most visibly
+// exceeds SQL's natural toolkit — there's no native SQL `÷`. The
+// emitter compiles this into a NOT EXISTS over an EXCEPT (the
+// "set-difference form"). See docs/notes-division.md for the full
+// story.
+export function divide<
+  DividendRow extends Row,
+  MatchKeys extends keyof DividendRow & string,
+>(
+  dividend: Relation<DividendRow>,
+  divisor: Relation<{ readonly [Key in MatchKeys]: DividendRow[Key] }>,
+): Relation<Prettify<Omit<DividendRow, MatchKeys>>> {
+  const dividendColumnSet = new Set<string>(dividend.columns)
+  for (const matchColumn of divisor.columns) {
+    if (!dividendColumnSet.has(matchColumn)) {
+      throw new Error(
+        `cannot divide: divisor column "${matchColumn}" is not a column ` +
+          "of the dividend",
+      )
+    }
+  }
+  const matchColumnSet = new Set<string>(divisor.columns)
+  const resultColumns = dividend.columns.filter(
+    (column) => !matchColumnSet.has(column),
+  )
+  if (resultColumns.length === 0) {
+    throw new Error(
+      "cannot divide: divisor's columns equal dividend's columns; " +
+        "the result would be a 0-column relation",
+    )
+  }
+  type ResultRow = Prettify<Omit<DividendRow, MatchKeys>>
+  const node: DivideRelation<ResultRow> = {
+    kind: "Divide",
+    dividend,
+    divisor,
+    columns: resultColumns as unknown as ReadonlyArray<
+      keyof ResultRow & string
+    >,
+    matchColumns: divisor.columns as ReadonlyArray<string>,
   }
   return node
 }

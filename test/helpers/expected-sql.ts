@@ -9,3 +9,14 @@ export const usersChildSql =
 
 export const rolesChildSql =
   'SELECT "a2"."user_id", "a2"."role" FROM "roles" AS "a2"'
+
+// Helper for the divide tests: the dividend (`enrollments`) is
+// emitted twice, once for the outer SELECT and once for the
+// correlated inner subquery, so the alias index is parameterised.
+export const enrollmentsChildSqlAt = (aliasIndex: number) =>
+  `SELECT "a${aliasIndex}"."student_id", "a${aliasIndex}"."course" ` +
+  `FROM "enrollments" AS "a${aliasIndex}"`
+
+export const requiredCoursesChildSqlAt = (aliasIndex: number) =>
+  `SELECT "a${aliasIndex}"."course" ` +
+  `FROM "required_courses" AS "a${aliasIndex}"`

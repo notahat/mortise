@@ -109,6 +109,21 @@ export interface DifferenceRelation<RowType extends Row = AnyRow> {
   readonly _rowType?: RowType
 }
 
+// A Divide relation answers "for each X, is (X, Y) present for every
+// Y in the divisor?" The divisor's columns must be a strict subset of
+// the dividend's; the result's columns are the dividend's minus the
+// divisor's. We hold both children at the unparameterised Relation
+// type because their row types are wider than this relation's; the
+// emitter walks the column lists at emit time.
+export interface DivideRelation<RowType extends Row = AnyRow> {
+  readonly kind: "Divide"
+  readonly dividend: Relation
+  readonly divisor: Relation
+  readonly columns: ReadonlyArray<keyof RowType & string>
+  readonly matchColumns: ReadonlyArray<string>
+  readonly _rowType?: RowType
+}
+
 export type Relation<RowType extends Row = AnyRow> =
   | TableRelation<RowType>
   | RestrictRelation<RowType>
@@ -117,3 +132,4 @@ export type Relation<RowType extends Row = AnyRow> =
   | ProductRelation<RowType>
   | UnionRelation<RowType>
   | DifferenceRelation<RowType>
+  | DivideRelation<RowType>

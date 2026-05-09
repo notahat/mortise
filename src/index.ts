@@ -3,6 +3,7 @@
 export type { Call, ColumnRef, Expression, Literal } from "./core/expression.js"
 export type {
   DifferenceRelation,
+  DivideRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
@@ -17,6 +18,7 @@ export type { Operand } from "./core/builders.js"
 
 export {
   difference,
+  divide,
   join,
   product,
   project,

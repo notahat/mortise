@@ -32,6 +32,7 @@ import type {
 } from "../core/expression.js"
 import type {
   DifferenceRelation,
+  DivideRelation,
   ProductRelation,
   ProjectRelation,
   Relation,
@@ -119,6 +120,8 @@ function emitRelation(
         context,
         context.semantics === "set" ? "EXCEPT" : "EXCEPT ALL",
       )
+    case "Divide":
+      return emitDivide(relation, context)
   }
 }
 
@@ -289,6 +292,63 @@ function emitSetOperation<RowType extends Row>(
       `AS ${quoteIdentifier(alias)}`,
     alias,
     aliasMap,
+  }
+}
+
+// Emit a Divide as `SELECT DISTINCT result_cols FROM dividend AS o
+// WHERE NOT EXISTS (SELECT match_cols FROM divisor EXCEPT SELECT
+// match_cols FROM dividend AS i WHERE i.result_cols = o.result_cols)`.
+// The dividend appears twice — outer (provides candidate values) and
+// inner (filters to *this candidate's* rows for the correlation) —
+// each emitted independently with its own internal aliases. The
+// correlation is built directly as string fragments, bypassing the
+// normal ColumnRef / alias map machinery: division is the only
+// operator that produces a correlated subquery, so the plumbing is
+// kept self-contained here rather than added to the rest of the
+// emitter.
+//
+// Always emits DISTINCT regardless of the semantics flag — division
+// is fundamentally a set operation; "bag division" is not standard.
+function emitDivide<RowType extends Row>(
+  relation: DivideRelation<RowType>,
+  context: EmitContext,
+): EmittedRelation {
+  const outerEmit = emitRelation(relation.dividend, context)
+  const innerEmit = emitRelation(relation.dividend, context)
+  const divisorEmit = emitRelation(relation.divisor, context)
+  const outerAlias = nextAlias(context)
+  const innerAlias = nextAlias(context)
+  const divisorAlias = nextAlias(context)
+  const wrappingAlias = nextAlias(context)
+  const resultColumnList = relation.columns
+    .map((column) => qualify(outerAlias, column))
+    .join(", ")
+  const divisorColumnList = relation.matchColumns
+    .map((column) => qualify(divisorAlias, column))
+    .join(", ")
+  const innerMatchColumnList = relation.matchColumns
+    .map((column) => qualify(innerAlias, column))
+    .join(", ")
+  const correlation = relation.columns
+    .map(
+      (column) => `${qualify(innerAlias, column)} = ${qualify(outerAlias, column)}`,
+    )
+    .join(" AND ")
+  const innerSql =
+    `SELECT DISTINCT ${resultColumnList} ` +
+    `FROM (${outerEmit.sql}) AS ${quoteIdentifier(outerAlias)} ` +
+    `WHERE NOT EXISTS (` +
+    `SELECT ${divisorColumnList} ` +
+    `FROM (${divisorEmit.sql}) AS ${quoteIdentifier(divisorAlias)} ` +
+    `EXCEPT ` +
+    `SELECT ${innerMatchColumnList} ` +
+    `FROM (${innerEmit.sql}) AS ${quoteIdentifier(innerAlias)} ` +
+    `WHERE ${correlation}` +
+    `)`
+  return {
+    sql: `SELECT * FROM (${innerSql}) AS ${quoteIdentifier(wrappingAlias)}`,
+    alias: wrappingAlias,
+    aliasMap: new Map<Relation, string>([[relation, wrappingAlias]]),
   }
 }
 
