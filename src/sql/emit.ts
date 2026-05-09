@@ -375,6 +375,10 @@ function emitCall(
       return `(${operands[0]} > ${operands[1]})`
     case "and":
       return `(${operands.join(" AND ")})`
+    case "or":
+      return `(${operands.join(" OR ")})`
+    case "not":
+      return `(NOT ${operands[0]})`
     default:
       throw new Error(`unknown call operator: "${expression.operator}"`)
   }

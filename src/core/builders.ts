@@ -82,3 +82,21 @@ export function and(
 ): Expression<boolean> {
   return { kind: "Call", operator: "and", operands }
 }
+
+// Logical OR of any number of boolean expressions. Same shape as
+// `and`. Note that under SQL's three-valued logic, `or` is NULL-aware
+// in surprising ways: `TRUE OR NULL` is TRUE, but `FALSE OR NULL` is
+// NULL. See docs/notes-null-and-three-valued-logic.md.
+export function or(
+  ...operands: ReadonlyArray<Expression<boolean>>
+): Expression<boolean> {
+  return { kind: "Call", operator: "or", operands }
+}
+
+// Logical NOT. Note that `not(NULL)` is NULL, not TRUE — three-valued
+// logic again. So `not(equals(nullable, value))` excludes NULL rows
+// silently, which is rarely what the user wants. Reach for
+// `isDistinctFrom` when NULL-tolerant inequality is needed.
+export function not(operand: Expression<boolean>): Expression<boolean> {
+  return { kind: "Call", operator: "not", operands: [operand] }
+}

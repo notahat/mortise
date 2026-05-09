@@ -1,0 +1,40 @@
+// SQL emission tests for the boolean-combining and NULL-aware
+// predicate builders. The relational operators (restrict, project,
+// ...) have their own SQL test files; these tests focus on the
+// expression layer.
+
+import { describe, expect, it } from "vitest"
+
+import { equals, not, or, restrict, toSql } from "../../../src/index.js"
+import { users } from "../../helpers/schema.js"
+import { usersChildSql } from "../../helpers/expected-sql.js"
+
+describe("toSql for not", () => {
+  it("wraps the operand in NOT(...)", () => {
+    const filtered = restrict(users, (row) => not(equals(row.country, "AU")))
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" ` +
+        'WHERE (NOT ("a2"."country" = $1))',
+    )
+    expect(result.params).toEqual(["AU"])
+  })
+})
+
+describe("toSql for or", () => {
+  it("joins operands with OR", () => {
+    const filtered = restrict(users, (row) =>
+      or(equals(row.country, "AU"), equals(row.country, "US")),
+    )
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" ` +
+        'WHERE (("a2"."country" = $1) OR ("a2"."country" = $2))',
+    )
+    expect(result.params).toEqual(["AU", "US"])
+  })
+})

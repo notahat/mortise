@@ -25,7 +25,14 @@ export {
   table,
   union,
 } from "./core/operators.js"
-export { and, equals, greaterThan, literal } from "./core/builders.js"
+export {
+  and,
+  equals,
+  greaterThan,
+  literal,
+  not,
+  or,
+} from "./core/builders.js"
 
 export type { EmitResult, Semantics, ToSqlOptions } from "./sql/emit.js"
 export { toSql } from "./sql/emit.js"
