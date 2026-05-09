@@ -7,8 +7,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   equals,
+  isDistinctFrom,
+  isNotDistinctFrom,
   isNotNull,
   isNull,
+  literal,
   not,
   or,
   restrict,
@@ -71,5 +74,37 @@ describe("toSql for isNotNull", () => {
         `WHERE ("a2"."country" IS NOT NULL)`,
     )
     expect(result.params).toEqual([])
+  })
+})
+
+describe("toSql for isDistinctFrom", () => {
+  it("emits IS DISTINCT FROM, parameterising the literal", () => {
+    const filtered = restrict(users, (row) =>
+      isDistinctFrom(row.country, "AU"),
+    )
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" ` +
+        `WHERE ("a2"."country" IS DISTINCT FROM $1)`,
+    )
+    expect(result.params).toEqual(["AU"])
+  })
+})
+
+describe("toSql for isNotDistinctFrom", () => {
+  it("emits IS NOT DISTINCT FROM, supports an explicit NULL literal", () => {
+    const filtered = restrict(users, (row) =>
+      isNotDistinctFrom(row.country, literal<string | null>(null)),
+    )
+
+    const result = toSql(filtered)
+
+    expect(result.sql).toBe(
+      `SELECT * FROM (${usersChildSql}) AS "a2" ` +
+        `WHERE ("a2"."country" IS NOT DISTINCT FROM $1)`,
+    )
+    expect(result.params).toEqual([null])
   })
 })

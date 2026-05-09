@@ -383,6 +383,10 @@ function emitCall(
       return `(${operands[0]} IS NULL)`
     case "isNotNull":
       return `(${operands[0]} IS NOT NULL)`
+    case "isDistinctFrom":
+      return `(${operands[0]} IS DISTINCT FROM ${operands[1]})`
+    case "isNotDistinctFrom":
+      return `(${operands[0]} IS NOT DISTINCT FROM ${operands[1]})`
     default:
       throw new Error(`unknown call operator: "${expression.operator}"`)
   }

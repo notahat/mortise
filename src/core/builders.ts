@@ -121,3 +121,35 @@ export function isNotNull<ValueType>(
 ): Expression<boolean> {
   return { kind: "Call", operator: "isNotNull", operands: [expression] }
 }
+
+// 2-valued-logic inequality. Treats NULL as a value equal to itself,
+// so `isDistinctFrom(NULL, NULL)` is FALSE and `isDistinctFrom(NULL,
+// 1)` is TRUE. Useful for change detection and other predicates where
+// NULL on one side shouldn't silently make the result NULL. The raw
+// `null` literal is still blocked by `Operand`'s NonNullable constraint;
+// pass `literal<T | null>(null)` to compare against an explicit NULL.
+export function isDistinctFrom<ValueType>(
+  left: Operand<ValueType>,
+  right: Operand<ValueType>,
+): Expression<boolean> {
+  return {
+    kind: "Call",
+    operator: "isDistinctFrom",
+    operands: [lift(left), lift(right)],
+  }
+}
+
+// 2-valued-logic equality. Treats NULL as a value equal to itself.
+// Aligns with the notion of equality used by SQL's set operations
+// (UNION, EXCEPT, DISTINCT) — two NULLs are equal, in contrast with
+// `equals`'s 3VL behaviour where NULL = NULL is NULL.
+export function isNotDistinctFrom<ValueType>(
+  left: Operand<ValueType>,
+  right: Operand<ValueType>,
+): Expression<boolean> {
+  return {
+    kind: "Call",
+    operator: "isNotDistinctFrom",
+    operands: [lift(left), lift(right)],
+  }
+}

@@ -29,6 +29,8 @@ export {
   and,
   equals,
   greaterThan,
+  isDistinctFrom,
+  isNotDistinctFrom,
   isNotNull,
   isNull,
   literal,
