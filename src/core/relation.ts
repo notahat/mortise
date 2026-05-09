@@ -1,8 +1,9 @@
 // The Relation algebraic data type. A Relation describes a query
 // expression as a tree of operator nodes; the SQL emitter walks this
-// tree to produce SQL. The RowType type parameter is a phantom that
-// carries the row shape through the API for type inference; it has
-// no runtime existence.
+// tree to produce SQL. RowType is a generic parameter only — it has
+// no runtime existence — and is anchored at the type level by each
+// node's `columns` array (typed `ReadonlyArray<keyof RowType &
+// string>`), which is enough for inference across compositions.
 //
 // Join is not a relation variant of its own — we synthesise it as
 // a Restrict over a Product (see src/core/operators.ts).
@@ -33,7 +34,6 @@ export interface TableRelation<RowType extends Row = AnyRow> {
   readonly kind: "Table"
   readonly name: string
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Restrict relation filters its source to rows that satisfy the
@@ -45,7 +45,6 @@ export interface RestrictRelation<RowType extends Row = AnyRow> {
   readonly source: Relation<RowType>
   readonly predicate: Expression<boolean>
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Project relation narrows its source to a chosen subset of
@@ -56,7 +55,6 @@ export interface ProjectRelation<RowType extends Row = AnyRow> {
   readonly kind: "Project"
   readonly source: Relation
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Rename relation reshapes its source's column list by replacing
@@ -69,7 +67,6 @@ export interface RenameRelation<RowType extends Row = AnyRow> {
   readonly fromKey: string
   readonly toKey: string
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Product relation is the cartesian product of its two children:
@@ -82,7 +79,6 @@ export interface ProductRelation<RowType extends Row = AnyRow> {
   readonly left: Relation
   readonly right: Relation
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Union relation combines rows from `left` and `right`. RA
@@ -95,7 +91,6 @@ export interface UnionRelation<RowType extends Row = AnyRow> {
   readonly left: Relation<RowType>
   readonly right: Relation<RowType>
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Difference relation contains the rows of `left` that are not
@@ -106,7 +101,6 @@ export interface DifferenceRelation<RowType extends Row = AnyRow> {
   readonly left: Relation<RowType>
   readonly right: Relation<RowType>
   readonly columns: ReadonlyArray<keyof RowType & string>
-  readonly _rowType?: RowType
 }
 
 // A Divide relation answers "for each X, is (X, Y) present for every
@@ -121,7 +115,6 @@ export interface DivideRelation<RowType extends Row = AnyRow> {
   readonly divisor: Relation
   readonly columns: ReadonlyArray<keyof RowType & string>
   readonly matchColumns: ReadonlyArray<string>
-  readonly _rowType?: RowType
 }
 
 export type Relation<RowType extends Row = AnyRow> =

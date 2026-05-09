@@ -2,9 +2,10 @@
 // expressions are first-class data: a tree of ColumnRef, Literal, and
 // Call nodes built up by the builder functions in `./builders.ts`.
 //
-// The ValueType type parameter is a phantom that carries the result
-// type of an expression for inference purposes. It has no runtime
-// meaning; at runtime we only know the shape of the tree.
+// ValueType is a generic parameter only — it has no runtime presence.
+// Builders construct nodes whose ValueType is fixed by the builder's
+// signature (e.g. `equals` always returns `Expression<boolean>`); the
+// emitter doesn't consult it.
 
 import type { Relation } from "./relation.js"
 
@@ -21,7 +22,6 @@ export interface ColumnRef<ValueType = unknown> {
   readonly kind: "ColumnRef"
   readonly source: Relation
   readonly column: string
-  readonly _valueType?: ValueType
 }
 
 // A constant value. The emitter substitutes a placeholder ($N) into
@@ -29,7 +29,6 @@ export interface ColumnRef<ValueType = unknown> {
 export interface Literal<ValueType = unknown> {
   readonly kind: "Literal"
   readonly value: ValueType
-  readonly _valueType?: ValueType
 }
 
 // A function or operator application. `operator` is a string tag
@@ -38,5 +37,4 @@ export interface Call<ValueType = unknown> {
   readonly kind: "Call"
   readonly operator: string
   readonly operands: ReadonlyArray<Expression>
-  readonly _valueType?: ValueType
 }
